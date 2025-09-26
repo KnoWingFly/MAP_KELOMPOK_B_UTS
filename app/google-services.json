@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "358979650680",
+    "project_id": "maputs-45bab",
+    "storage_bucket": "maputs-45bab.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:358979650680:android:0745521a93ecc74480598d",
+        "android_client_info": {
+          "package_name": "com.example.map_kelompok_b_uts"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "358979650680-ma1l6c4fo97un1jounbnhubgkpkflp59.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJBzDM2-vDcC3R9nxSCIVRQwvvTr9DUNM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "358979650680-ma1l6c4fo97un1jounbnhubgkpkflp59.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
