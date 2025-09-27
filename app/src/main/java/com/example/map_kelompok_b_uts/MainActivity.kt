@@ -7,6 +7,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -45,7 +46,10 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.launch
 
+/*================================== ViewModel Factory ================================== */
+// Factory for create AuthViewModel Instance with the provided AuthRepository
 class AuthViewModelFactory(private val repository: AuthRepository) : ViewModelProvider.Factory {
+    // Creates instance of specified viewmodel class
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(AuthViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
@@ -55,8 +59,13 @@ class AuthViewModelFactory(private val repository: AuthRepository) : ViewModelPr
     }
 }
 
+/*================================== Main Activity ================================== */
+// Serves as entry point for auth UI
 class MainActivity : ComponentActivity() {
+
+    // Initializes activity
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge() // edge-to-edge support
         super.onCreate(savedInstanceState)
         setContent {
             MAPUTSTheme {
@@ -64,6 +73,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
+                    // Initialize AuthRepository and AuthViewModel for authscreen
                     val authRepository = AuthRepository(this)
                     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModelFactory(authRepository))
                     AuthScreen(viewModel = authViewModel)
@@ -73,16 +83,21 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/*================================== Auth Screen Composable ================================== */
+// For auth screen + user input + state observe
 @Composable
 fun AuthScreen(viewModel: AuthViewModel) {
+    // Observes auth and pw valid states with lifecycle aware state
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     val passwordValidation by viewModel.passwordValidation.collectAsStateWithLifecycle()
+
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
+    // Initialized creditial manager for Google sign-in
     val credentialManager = remember { CredentialManager.create(context) }
 
-
+    // Nav to Main menu activity when user signed in and email verified
     LaunchedEffect(authState.isSignedIn, authState.isEmailVerified) {
         if (authState.isSignedIn && authState.isEmailVerified) {
             val intent = Intent(context, MainMenuActivity::class.java)
@@ -91,6 +106,7 @@ fun AuthScreen(viewModel: AuthViewModel) {
         }
     }
 
+    // Displays error messages (toast) and clear them after displayed
     LaunchedEffect(authState.errorMessage) {
         authState.errorMessage?.let { message ->
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
@@ -98,6 +114,7 @@ fun AuthScreen(viewModel: AuthViewModel) {
         }
     }
 
+    // Renders auth screen content with callbacks for user actions
     AuthScreenContent(
         authState = authState,
         passwordValidation = passwordValidation,
@@ -106,15 +123,18 @@ fun AuthScreen(viewModel: AuthViewModel) {
         onGoogleSignIn = {
             coroutineScope.launch {
                 try {
+                    // Configures google sign-in options with the server client Id (in String.xml)
                     val googleIdOption = GetGoogleIdOption.Builder()
                         .setFilterByAuthorizedAccounts(false)
                         .setServerClientId(context.getString(R.string.web_client_id))
                         .build()
 
+                    // Builds a credential request for Google Sign-In
                     val request = GetCredentialRequest.Builder()
                         .addCredentialOption(googleIdOption)
                         .build()
 
+                    // Retrieves google credential + process its
                     val result = credentialManager.getCredential(context as Activity, request)
                     val credential = result.credential
 
@@ -128,7 +148,6 @@ fun AuthScreen(viewModel: AuthViewModel) {
                         Log.e("AuthScreen", "Unexpected credential type: ${credential.type}")
                         Toast.makeText(context, "Google Sign-In error.", Toast.LENGTH_SHORT).show()
                     }
-
                 } catch (e: GetCredentialException) {
                     Log.e("AuthScreen", "Google Sign-In failed", e)
                     if (e is GetCredentialCancellationException) {
@@ -145,6 +164,8 @@ fun AuthScreen(viewModel: AuthViewModel) {
     )
 }
 
+/*================================== Auth Screen Content ================================== */
+// Composables for the main auth UI
 @Composable
 fun AuthScreenContent(
     authState: AuthState,
@@ -155,19 +176,23 @@ fun AuthScreenContent(
     onValidatePassword: (String) -> Unit,
     onSendVerification: () -> Unit,
     onReloadUser: () -> Unit,
-    initialTab: Int = 0
+    initialTab: Int = 0 // tab index (0 = login, 1 = sign up)
 ) {
+    // Manages the selected tab index (login or sign up)
     var selectedTab by remember { mutableIntStateOf(initialTab) }
     val isSignUp = selectedTab == 1
 
+    // State for input field + remember me
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var rememberMe by remember { mutableStateOf(false) }
 
+    // Validates form input for enables sign-in or sign-up button
     val isFormValid = email.isNotEmpty() && password.isNotEmpty() &&
             (!isSignUp || (password == confirmPassword && passwordValidation.isLengthValid))
 
+    // Main content layout
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -179,6 +204,7 @@ fun AuthScreenContent(
         AuthHeader()
         Spacer(modifier = Modifier.height(32.dp))
 
+        // Card for auth form
         ElevatedCard(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -188,6 +214,7 @@ fun AuthScreenContent(
                 AuthTabs(selectedTab = selectedTab, onTabSelected = { selectedTab = it })
                 Spacer(modifier = Modifier.height(24.dp))
 
+                // Email input field
                 EmailField(
                     email = email,
                     onEmailChange = { email = it },
@@ -195,6 +222,7 @@ fun AuthScreenContent(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
 
+                // Password input field
                 PasswordField(
                     password = password,
                     onPasswordChange = {
@@ -205,6 +233,7 @@ fun AuthScreenContent(
                     isEnabled = !authState.isLoading
                 )
 
+                // Additional fileds and validation for sign-up
                 if (isSignUp) {
                     PasswordValidationInfo(passwordValidation)
                     Spacer(modifier = Modifier.height(16.dp))
@@ -219,6 +248,8 @@ fun AuthScreenContent(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
+
+                // "Remember me" checkbox
                 RememberMeCheckbox(
                     checked = rememberMe,
                     onCheckedChange = { rememberMe = it },
@@ -226,6 +257,7 @@ fun AuthScreenContent(
                 )
                 Spacer(modifier = Modifier.height(24.dp))
 
+                //Sign-in or sign-up button
                 AuthButton(
                     text = if (isSignUp) "Sign Up" else "Login",
                     isLoading = authState.isLoading,
@@ -241,11 +273,14 @@ fun AuthScreenContent(
                 Spacer(modifier = Modifier.height(16.dp))
                 SocialSignInDivider()
                 Spacer(modifier = Modifier.height(16.dp))
+
+                // Google Sign-In button
                 GoogleSignInButton(
                     onClick = onGoogleSignIn,
                     isEnabled = !authState.isLoading
                 )
 
+                // Email verification prompt for unverified users
                 if (authState.isSignedIn && !authState.isEmailVerified) {
                     Spacer(modifier = Modifier.height(24.dp))
                     EmailVerificationCard(
@@ -258,6 +293,9 @@ fun AuthScreenContent(
     }
 }
 
+/*================================== UI Components ================================== */
+
+// Header Component
 @Composable
 private fun AuthHeader() {
     Text(
@@ -274,6 +312,7 @@ private fun AuthHeader() {
     )
 }
 
+// tabs for switch between login & sign up Component
 @Composable
 private fun AuthTabs(selectedTab: Int, onTabSelected: (Int) -> Unit) {
     PrimaryTabRow(selectedTabIndex = selectedTab) {
@@ -290,6 +329,7 @@ private fun AuthTabs(selectedTab: Int, onTabSelected: (Int) -> Unit) {
     }
 }
 
+// Input field for email entry
 @Composable
 private fun EmailField(email: String, onEmailChange: (String) -> Unit, isEnabled: Boolean) {
     OutlinedTextField(
@@ -304,6 +344,7 @@ private fun EmailField(email: String, onEmailChange: (String) -> Unit, isEnabled
     )
 }
 
+// Input field for password entry with visibility toggle
 @Composable
 private fun PasswordField(
     password: String,
@@ -346,6 +387,7 @@ private fun PasswordField(
     }
 }
 
+// Displays pw validation feedback (length requirements)
 @Composable
 private fun PasswordValidationInfo(validation: PasswordValidation) {
     if (validation.password.isNotEmpty()){
@@ -369,6 +411,7 @@ private fun PasswordValidationInfo(validation: PasswordValidation) {
     }
 }
 
+// Checkbox for "remember me"
 @Composable
 private fun RememberMeCheckbox(checked: Boolean, onCheckedChange: (Boolean) -> Unit, isEnabled: Boolean) {
     Row(
@@ -382,6 +425,7 @@ private fun RememberMeCheckbox(checked: Boolean, onCheckedChange: (Boolean) -> U
     }
 }
 
+// Button for sign-in or sign-up actions with loading state
 @Composable
 private fun AuthButton(
     text: String,
@@ -407,6 +451,7 @@ private fun AuthButton(
     }
 }
 
+// Divider for separating traditional and social sign-in options
 @Composable
 private fun SocialSignInDivider() {
     Row(
@@ -424,6 +469,7 @@ private fun SocialSignInDivider() {
     }
 }
 
+// Button for Google Sign-In
 @Composable
 private fun GoogleSignInButton(onClick: () -> Unit, isEnabled: Boolean) {
     OutlinedButton(
@@ -436,6 +482,7 @@ private fun GoogleSignInButton(onClick: () -> Unit, isEnabled: Boolean) {
     }
 }
 
+// Card prompting users to verify their email address
 @Composable
 private fun EmailVerificationCard(onResend: () -> Unit, onReload: () -> Unit) {
     Card(
@@ -496,6 +543,9 @@ private fun AuthScreenPreview(
     }
 }
 
+/*================================== Preview Composables ================================== */
+
+// Preview composables for auth screen (light)
 @Preview(name = "Login Screen Light", showBackground = true, group = "Light")
 @Composable
 private fun AuthScreenContentPreviewLight() {
@@ -513,6 +563,7 @@ private fun AuthScreenContentPreviewLight() {
     }
 }
 
+// Preview composables for login screen (light)
 @Preview(name = "Sign Up Screen Light", showBackground = true, group = "Light")
 @Composable
 private fun AuthScreenContentSignUpPreviewLight() {
@@ -531,6 +582,7 @@ private fun AuthScreenContentSignUpPreviewLight() {
     }
 }
 
+// Preview for the sign-up screen in light mode
 @Preview(name = "Email Verification Light", showBackground = true, group = "Light")
 @Composable
 private fun AuthScreenEmailVerificationPreviewLight() {
@@ -548,6 +600,7 @@ private fun AuthScreenEmailVerificationPreviewLight() {
     }
 }
 
+// Preview for the email verification prompt in light mode
 @Preview(name = "Loading State Light", showBackground = true, group = "Light")
 @Composable
 private fun AuthScreenLoadingPreviewLight() {
@@ -565,6 +618,7 @@ private fun AuthScreenLoadingPreviewLight() {
     }
 }
 
+// Preview for the loading state in light mode
 @Preview(name = "Login Screen Dark", showBackground = true, group = "Dark")
 @Composable
 private fun AuthScreenContentPreviewDark() {
@@ -582,6 +636,7 @@ private fun AuthScreenContentPreviewDark() {
     }
 }
 
+// Preview for the login screen in dark mode
 @Preview(name = "Sign Up Screen Dark", showBackground = true, group = "Dark")
 @Composable
 private fun AuthScreenContentSignUpPreviewDark() {
@@ -600,6 +655,7 @@ private fun AuthScreenContentSignUpPreviewDark() {
     }
 }
 
+// Preview for the sign-up screen in dark mode
 @Preview(name = "Email Verification Light", showBackground = true, group = "Dark")
 @Composable
 private fun AuthScreenEmailVerificationPreviewDark() {
@@ -617,6 +673,7 @@ private fun AuthScreenEmailVerificationPreviewDark() {
     }
 }
 
+// Preview for the email verification prompt in dark mode
 @Preview(name = "Loading State Light", showBackground = true, group = "Dark")
 @Composable
 private fun AuthScreenLoadingPreviewDark() {
@@ -633,3 +690,19 @@ private fun AuthScreenLoadingPreviewDark() {
         )
     }
 }
+
+/*================================== More Explanation ================================== */
+/*
+* 1. @Suppress: annotation that used to supress compiler warning/errors for some codes
+* 2. enableEdgetoEdge: configures an activity to draw content edge-to-edge, utilizing the entire screen (include status bar + nav bar)
+* 3. Surface: provides container for other composables (shape, bg color, elevation, border, etc)
+* 4. LaunchedEffect: side-effect in coroutine when composable enter the compostion or specific keys change
+* 5. CollectAsstateWithlifecycle: collects values from stateflow or flow and exposes them as state object in composable
+* 6. Spacer: adds empty space in a layout
+*
+* In Indonesia (2-5 karena agak susah dijelasin):
+* 2. menggunakan seluruh layar termasuk status bar ama nav bar
+* 3. kotak buat nampung elemen UI aja intinya
+* 4. jalanin tugas sampingan (kek navigasi/tampilin msg) saat sebuah status ittu berubah, hanya aktif selama elemen UI ada
+* 5. hubungin data dinamis (stateFlow) ke UI agar otomatis update
+*/
