@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,13 +23,17 @@ import com.example.map_kelompok_b_uts.repo.AuthRepository
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 import com.example.map_kelompok_b_uts.viewmodel.AuthViewModel
 
+/*================================== Main Menu Activity ================================== */
+// After success authentication -> main menu
 class MainMenuActivity : ComponentActivity() {
-
     private lateinit var authViewModel: AuthViewModel
 
+    // Initializes activity
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
+        // Initialize AuthRepository and AuthViewModel for authstate
         val authRepository = AuthRepository(this)
         authViewModel = AuthViewModel(authRepository)
 
@@ -38,9 +43,11 @@ class MainMenuActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
+                    // Observes auth state with lifecycle aware state
                     val authState by authViewModel.authState.collectAsStateWithLifecycle()
                     val context = LocalContext.current
 
+                    // Nav back to MainActivity if user not signed in
                     LaunchedEffect(authState.isSignedIn) {
                         if (!authState.isSignedIn) {
                             val intent = Intent(context, MainActivity::class.java)
@@ -49,6 +56,7 @@ class MainMenuActivity : ComponentActivity() {
                         }
                     }
 
+                    // Determines the auth provider (google,email,unknown)
                     val provider = authState.user?.providerData?.firstOrNull()?.providerId?.let { providerId ->
                         when {
                             providerId.contains("google") -> "Google"
@@ -57,6 +65,7 @@ class MainMenuActivity : ComponentActivity() {
                         }
                     } ?: "Unknown"
 
+                    //Renders the main menu screen with user info + sign out
                     MainMenuScreen(
                         email = authState.user?.email,
                         isEmailVerified = authState.isEmailVerified,
@@ -69,6 +78,9 @@ class MainMenuActivity : ComponentActivity() {
         }
     }
 }
+
+/*================================== Main Menu Screen Composable ================================== */
+// Composables for the main menu UI
 @Composable
 fun MainMenuScreen(
     email: String?,
@@ -84,6 +96,7 @@ fun MainMenuScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        //Card main menu content
         ElevatedCard(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -95,6 +108,7 @@ fun MainMenuScreen(
                     .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                //Display Profile Icon
                 Icon(
                     imageVector = Icons.Default.Person,
                     contentDescription = "Profile",
@@ -103,6 +117,7 @@ fun MainMenuScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
 
+                //Display welcome message
                 Text(
                     text = "Welcome to Main Menu",
                     fontSize = 28.sp,
@@ -112,6 +127,7 @@ fun MainMenuScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
+                //Display user email
                 email?.let {
                     Text(
                         text = it,
@@ -122,6 +138,7 @@ fun MainMenuScreen(
                 }
                 Spacer(modifier = Modifier.height(24.dp))
 
+                // Placeholder card for main menu content
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -139,6 +156,7 @@ fun MainMenuScreen(
                 }
                 Spacer(modifier = Modifier.height(24.dp))
 
+                // Display account information
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = "Account Information",
@@ -162,6 +180,7 @@ fun MainMenuScreen(
                 }
                 Spacer(modifier = Modifier.height(32.dp))
 
+                // Sign-out button
                 Button(
                     onClick = onSignOut,
                     modifier = Modifier.fillMaxWidth(),
@@ -182,7 +201,8 @@ fun MainMenuScreen(
         }
     }
 }
-
+/*================================== UI Component ================================== */
+// Component for display account information
 @Composable
 fun InfoRow(label: String, value: String) {
     Row(
@@ -191,11 +211,13 @@ fun InfoRow(label: String, value: String) {
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        // Display label (Email verified: )
         Text(
             text = label,
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
         )
+        //Display the value ("yes")
         Text(
             text = value,
             fontSize = 14.sp,
@@ -205,6 +227,8 @@ fun InfoRow(label: String, value: String) {
     }
 }
 
+/*================================== Preview Composables ================================== */
+// Preview mainmenuscreen in dark mode
 @Preview(name = "Main Menu Dark", showBackground = true, showSystemUi = true, group = "Dark")
 @Composable
 private fun DarkMainMenuScreenPreview() {
@@ -224,6 +248,7 @@ private fun DarkMainMenuScreenPreview() {
     }
 }
 
+// Preview mainmenuscreen in Light Mode
 @Preview(name = "Main Menu Light", showBackground = true, showSystemUi = true, group = "Light")
 @Composable
 private fun LightMainMenuScreenPreview() {

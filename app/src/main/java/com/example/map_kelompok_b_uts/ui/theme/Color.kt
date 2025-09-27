@@ -2,6 +2,7 @@ package com.example.map_kelompok_b_uts.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
+// Its just color so what i need explain bro
 val Purple80 = Color(0xFFD0BCFF)
 val PurpleGrey80 = Color(0xFFCCC2DC)
 val Pink80 = Color(0xFFEFB8C8)
