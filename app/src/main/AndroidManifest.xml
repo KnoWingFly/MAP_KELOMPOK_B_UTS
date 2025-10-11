@@ -15,11 +15,11 @@
         android:theme="@style/Theme.MAP_KELOMPOK_B_UTS"
         tools:targetApi="31">
         <activity
-            android:name=".MainActivity"
-            android:exported="true">
+            android:name=".AuthActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MAP_KELOMPOK_B_UTS">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
