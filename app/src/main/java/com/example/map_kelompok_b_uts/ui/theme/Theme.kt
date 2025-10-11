@@ -10,30 +10,40 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 /*================================== Color Scheme Definitions ================================== */
-// Defines the dark color scheme for Material 3 theming with custom primary, secondary, and tertiary colors
+// Defines the dark color scheme for Material 3 theming with custom colors for onboarding
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = PrimaryDark,
+    secondary = SecondaryDark,
+    background = BackgroundDark,
+    surface = SurfaceDark,
+    onPrimary = TextDark,
+    onSecondary = TextDark,
+    onBackground = TextDark,
+    onSurface = TextDark,
 )
 
-// Defines the Light color scheme for Material 3 theming with custom primary, secondary, and tertiary colors
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
+    primary = PrimaryLight,
+    secondary = SecondaryLight,
+    background = BackgroundLight,
+    surface = SurfaceLight,
+    onPrimary = SurfaceLight,
+    onSecondary = SurfaceLight,
+    onBackground = TextLight,
+    onSurface = TextLight,
 )
 
 /*================================== Theme Composable ================================== */
 @Composable
 fun MAPUTSTheme(
     darkTheme: Boolean = isSystemInDarkTheme(), // Defaults to system theme (dark/light)
-    dynamicColor: Boolean = true, // Enables dynamic theme for supported device (from what i know its only for android 12 up)
+    dynamicColor: Boolean = false, // Changed to false to use custom colors by default
     content: @Composable () -> Unit // The content to be themed
 ) {
     // Selects the Material 3 color scheme based on dynamic color support and dark/light theme preference
@@ -54,8 +64,8 @@ fun MAPUTSTheme(
     if (!view.isInEditMode) { // If not in edit mode, update the status bar
         SideEffect {
             val window = (view.context as Activity).window
-            // Adjusts status bar icon colors for visibility based on dark theme
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = darkTheme
+            window.statusBarColor = colorScheme.background.toArgb()
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
         }
     }
 

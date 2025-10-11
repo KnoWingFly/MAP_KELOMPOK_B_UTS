@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.map_kelompok_b_uts.repo.AuthRepository
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
@@ -35,7 +36,10 @@ class MainMenuActivity : ComponentActivity() {
 
         // Initialize AuthRepository and AuthViewModel for authstate
         val authRepository = AuthRepository(this)
-        authViewModel = AuthViewModel(authRepository)
+        authViewModel = ViewModelProvider(
+            this,
+            AuthViewModelFactory(authRepository)
+        )[AuthViewModel::class.java]
 
         setContent {
             MAPUTSTheme {
@@ -50,7 +54,7 @@ class MainMenuActivity : ComponentActivity() {
                     // Nav back to MainActivity if user not signed in
                     LaunchedEffect(authState.isSignedIn) {
                         if (!authState.isSignedIn) {
-                            val intent = Intent(context, MainActivity::class.java)
+                            val intent = Intent(context, AuthActivity::class.java)
                             context.startActivity(intent)
                             (context as ComponentActivity).finish()
                         }
