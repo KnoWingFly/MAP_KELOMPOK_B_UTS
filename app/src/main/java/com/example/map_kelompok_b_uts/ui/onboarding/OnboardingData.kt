@@ -1,24 +1,27 @@
-package com.example.map_kelompok_b_uts.viewmodel
+package com.example.map_kelompok_b_uts.ui.onboarding
 
 import androidx.annotation.DrawableRes
 import com.example.map_kelompok_b_uts.R
 
-// Data class that defines the structure for a single onboarding screen.
+/*================================== Onboarding Data Model ================================== */
+/**
+ * Defines the structure for a single onboarding page.
+ * A data class is just for holding data.
+ */
 data class OnboardingPage(
-    // The main title
     val title: String,
-
-    // The Description
     val description: String,
-
-    // The drawable resource ID for the image displayed on the page.
     @DrawableRes val image: Int
 )
 
-// Singleton object that provides the data source for the onboarding screens.
+/**
+ * A singleton object that acts as a static data source for the onboarding pages.
+ */
 object OnboardingData {
 
-    // Function to get the predefined list of onboarding pages.
+    /**
+     * Returns the complete, hardcoded list of onboarding pages.
+     */
     fun getPages(): List<OnboardingPage> {
         return listOf(
             OnboardingPage(
@@ -39,3 +42,12 @@ object OnboardingData {
         )
     }
 }
+
+/*================================== More Explanation ================================== */
+/*
+ * 1. data class: A concise Kotlin class for holding data; auto-generates boilerplate like equals() and toString().
+ *
+ * 2. @DrawableRes: An annotation that tells Android Studio this Int must be a valid drawable resource reference (e.g., R.drawable.image).
+ *
+ * 3. object: A keyword in Kotlin to create a singleton instance of a class, ensuring only one exists.
+ */
