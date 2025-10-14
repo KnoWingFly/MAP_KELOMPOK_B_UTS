@@ -1,4 +1,6 @@
-package com.example.map_kelompok_b_uts
+@file:Suppress("DEPRECATION")
+
+package com.example.map_kelompok_b_uts.ui.auth
 
 import android.app.Activity
 import android.content.Intent
@@ -25,7 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -43,12 +47,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.map_kelompok_b_uts.repo.AuthRepository
-import com.example.map_kelompok_b_uts.repo.OnboardingPreferences
+import com.example.map_kelompok_b_uts.ui.main.MainMenuActivity
+import com.example.map_kelompok_b_uts.ui.onboarding.OnboardingScreen
+import com.example.map_kelompok_b_uts.R
+import com.example.map_kelompok_b_uts.data.repo.AuthRepository
+import com.example.map_kelompok_b_uts.data.local.OnboardingPreferences
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
-import com.example.map_kelompok_b_uts.viewmodel.AuthState
-import com.example.map_kelompok_b_uts.viewmodel.AuthViewModel
-import com.example.map_kelompok_b_uts.viewmodel.PasswordValidation
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.launch
@@ -92,7 +96,7 @@ class AuthActivity : ComponentActivity() {
                         )
                     } else {
                         OnboardingScreen(
-                            onFinished = {
+                            onFinish = { // Corrected this line from 'onFinished' to 'onFinish'
                                 scope.launch {
                                     onboardingPreferences.setOnboardingCompleted()
                                 }
@@ -488,7 +492,7 @@ private fun AnimatedTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
-    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    leadingIcon: ImageVector,
     keyboardType: KeyboardType = KeyboardType.Text,
     isEnabled: Boolean
 ) {
@@ -714,7 +718,7 @@ private fun GoogleSignInButton(onClick: () -> Unit, isEnabled: Boolean) {
         shape = RoundedCornerShape(12.dp),
         border = ButtonDefaults.outlinedButtonBorder.copy(
             width = 1.dp,
-            brush = androidx.compose.ui.graphics.SolidColor(
+            brush = SolidColor(
                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
             )
         )
@@ -822,7 +826,7 @@ private fun AuthScreenContentPreviewLight() {
     }
 }
 
-@Preview(name = "Sign Up Screen Light", showBackground = true)
+@Preview(name = "Sign Up Screen Light"  , showBackground = true)
 @Composable
 private fun AuthScreenContentSignUpPreviewLight() {
     AuthScreenPreview {
@@ -854,6 +858,25 @@ private fun AuthScreenContentPreviewDark() {
             onValidatePassword = {},
             onSendVerification = {},
             onReloadUser = {},
+            onResetOnboarding = {}
+        )
+    }
+}
+
+@Preview(name = "Login Screen Dark", showBackground = true)
+@Composable
+private fun AuthScreenContentSignUpPreviewDark() {
+    AuthScreenPreview(darkTheme = true) {
+        AuthScreenContent(
+            authState = AuthState(),
+            passwordValidation = PasswordValidation(password = "123456", isLengthValid = true),
+            onSignIn = { _, _, _ -> },
+            onSignUp = { _, _, _ -> },
+            onGoogleSignIn = {},
+            onValidatePassword = {},
+            onSendVerification = {},
+            onReloadUser = {},
+            initialTab = 1,
             onResetOnboarding = {}
         )
     }

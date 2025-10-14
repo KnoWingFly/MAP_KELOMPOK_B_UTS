@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.example.map_kelompok_b_uts.ui.theme
 
 import android.app.Activity
@@ -15,53 +17,97 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-/*================================== Color Scheme Definitions ================================== */
-// Defines the dark color scheme for Material 3 theming with custom colors for onboarding
+/**
+ * Dark color scheme for the application.
+ * Uses the palette defined in Color.kt.
+ */
 private val DarkColorScheme = darkColorScheme(
     primary = PrimaryDark,
+    onPrimary = OnPrimaryDark,
+    primaryContainer = PrimaryContainerDark,
+    onPrimaryContainer = OnPrimaryContainerDark,
     secondary = SecondaryDark,
+    onSecondary = OnSecondaryDark,
+    secondaryContainer = SecondaryContainerDark,
+    onSecondaryContainer = OnSecondaryContainerDark,
+    tertiary = TertiaryDark,
+    onTertiary = OnTertiaryDark,
+    tertiaryContainer = TertiaryContainerDark,
+    onTertiaryContainer = OnTertiaryContainerDark,
+    error = ErrorDark,
+    onError = OnErrorDark,
+    errorContainer = ErrorContainerDark,
+    onErrorContainer = OnErrorContainerDark,
     background = BackgroundDark,
+    onBackground = OnBackgroundDark,
     surface = SurfaceDark,
-    onPrimary = TextDark,
-    onSecondary = TextDark,
-    onBackground = TextDark,
-    onSurface = TextDark,
+    onSurface = OnSurfaceDark,
+    surfaceVariant = SurfaceVariantDark,
+    onSurfaceVariant = OnSurfaceVariantDark,
+    outline = OutlineDark,
+    outlineVariant = OutlineVariantDark,
+    scrim = Scrim,
+    inverseSurface = SurfaceLight,
+    inverseOnSurface = OnSurfaceLight,
+    inversePrimary = PrimaryLight
 )
 
+/**
+ * Light color scheme for the application.
+ * Uses the palette defined in Color.kt.
+ */
 private val LightColorScheme = lightColorScheme(
     primary = PrimaryLight,
+    onPrimary = OnPrimaryLight,
+    primaryContainer = PrimaryContainerLight,
+    onPrimaryContainer = OnPrimaryContainerLight,
     secondary = SecondaryLight,
+    onSecondary = OnSecondaryLight,
+    secondaryContainer = SecondaryContainerLight,
+    onSecondaryContainer = OnSecondaryContainerLight,
+    tertiary = TertiaryLight,
+    onTertiary = OnTertiaryLight,
+    tertiaryContainer = TertiaryContainerLight,
+    onTertiaryContainer = OnTertiaryContainerLight,
+    error = ErrorLight,
+    onError = OnErrorLight,
+    errorContainer = ErrorContainerLight,
+    onErrorContainer = OnErrorContainerLight,
     background = BackgroundLight,
+    onBackground = OnBackgroundLight,
     surface = SurfaceLight,
-    onPrimary = SurfaceLight,
-    onSecondary = SurfaceLight,
-    onBackground = TextLight,
-    onSurface = TextLight,
+    onSurface = OnSurfaceLight,
+    surfaceVariant = SurfaceVariantLight,
+    onSurfaceVariant = OnSurfaceVariantLight,
+    outline = OutlineLight,
+    outlineVariant = OutlineVariantLight,
+    scrim = Scrim,
+    inverseSurface = SurfaceDark,
+    inverseOnSurface = OnSurfaceDark,
+    inversePrimary = PrimaryDark
 )
 
-/*================================== Theme Composable ================================== */
 @Composable
 fun MAPUTSTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(), // Defaults to system theme (dark/light)
-    dynamicColor: Boolean = false, // Changed to false to use custom colors by default
-    content: @Composable () -> Unit // The content to be themed
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = false,
+    content: @Composable () -> Unit
 ) {
-    // Selects the Material 3 color scheme based on dynamic color support and dark/light theme preference
+    // Select the appropriate color scheme
     val colorScheme = when {
-        // Uses dynamic color scheme if available and enabled
+        // Use dynamic colors if enabled and supported (Android 12+)
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        // Back to dark or light if dynamic colors not used
+        // Otherwise use our custom color schemes
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
 
-    // Property: Updates the status bar appearance
+    // Update system UI elements (status bar)
     val view = LocalView.current
-
-    if (!view.isInEditMode) { // If not in edit mode, update the status bar
+    if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
             window.statusBarColor = colorScheme.background.toArgb()
@@ -69,7 +115,7 @@ fun MAPUTSTheme(
         }
     }
 
-    // Applies Material 3 theme with the selected color scheme, typography, and content
+    // Apply the Material 3 theme with custom colors and typography
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,

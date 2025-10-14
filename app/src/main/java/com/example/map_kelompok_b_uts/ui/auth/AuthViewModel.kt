@@ -1,7 +1,7 @@
-package com.example.map_kelompok_b_uts.viewmodel
+package com.example.map_kelompok_b_uts.ui.auth
 
 import androidx.lifecycle.*
-import com.example.map_kelompok_b_uts.repo.AuthRepository
+import com.example.map_kelompok_b_uts.data.repo.AuthRepository
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
