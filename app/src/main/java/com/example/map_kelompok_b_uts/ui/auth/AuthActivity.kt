@@ -90,7 +90,7 @@ class AuthActivity : ComponentActivity() {
                             viewModel = authViewModel,
                             onResetOnboarding = {
                                 scope.launch {
-                                    onboardingPreferences.clearOnboardingCompleted()
+                                    onboardingPreferences.resetOnboarding()
                                 }
                             }
                         )

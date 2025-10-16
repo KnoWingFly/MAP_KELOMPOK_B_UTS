@@ -24,7 +24,7 @@ class FaceDetectionViewModel(application: Application) : AndroidViewModel(applic
     /*================================== State & Repository ================================== */
 
     // Handles data operations like saving/loading detection history.
-    private val repository = DetectionRepository(application)
+    private val repository = DetectionRepository(application.applicationContext)
 
     // Private mutable state, only the ViewModel can change it.
     private val _uiState = MutableStateFlow(FaceDetectionUiState())
