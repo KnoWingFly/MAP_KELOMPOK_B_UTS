@@ -27,6 +27,8 @@ import com.example.map_kelompok_b_uts.ui.profile.ProfileScreen
 import com.example.map_kelompok_b_uts.ui.setting.SettingsScreen
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 
+import com.jakewharton.threetenabp.AndroidThreeTen
+
 /*================================== Activity Definition ================================== */
 /**
  * Manages the bottom navigation bar and switches between different content screens.
@@ -42,6 +44,7 @@ class MainMenuActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Allows the app to draw under the status and navigation bars.
         enableEdgeToEdge()
+        AndroidThreeTen.init(this)
         super.onCreate(savedInstanceState)
 
         /*
@@ -135,7 +138,11 @@ fun MainMenuContent(
                 Screen.Dashboard.route -> {
                     DashboardScreen(
                         email = email,
-                        onSignOut = onSignOut
+                        /*onSignOut = onSignOut*/
+                        // for navigate to Camera
+                        onNavigateToCamera = {
+                            viewModel.selectRoute(Screen.FaceDetection.route)
+                        }
                     )
                 }
                 Screen.Profile.route -> {
