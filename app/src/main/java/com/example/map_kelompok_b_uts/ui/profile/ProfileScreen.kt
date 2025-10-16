@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Divider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -63,6 +64,35 @@ fun ProfileScreen() {
 
             }
         }
+
+       Column(modifier = Modifier
+           .fillMaxWidth()
+           .padding(5.dp)
+           .padding(top = 2.dp)
+       ) {
+            Card(modifier = Modifier.padding(10.dp).fillMaxWidth()
+            ){
+                Row(modifier = Modifier.padding(13.dp)){
+                    Image(
+                        painter = painterResource(id = R.drawable.settings),
+                        "settings_logo",
+                        modifier = Modifier.size(35.dp).padding(start = 10.dp),
+                    )
+                    Text(text = "Settings", modifier = Modifier.padding( 5.dp))
+                }
+
+            }
+           Card(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+               Row(modifier = Modifier.padding(13.dp)){
+                   Image(
+                       painter = painterResource(id = R.drawable.log_out),
+                       "settings_logo",
+                       modifier = Modifier.size(35.dp).padding(start = 10.dp),
+                   )
+                   Text(text = "Log Out", modifier = Modifier.padding( 5.dp))
+               }
+           }
+       }
     }
 }
 
@@ -85,5 +115,6 @@ fun ProfileScreenPreviewDark() {
         }
     }
 }
+
 
 
