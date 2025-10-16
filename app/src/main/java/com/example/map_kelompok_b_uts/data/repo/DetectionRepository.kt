@@ -1,93 +1,97 @@
 package com.example.map_kelompok_b_uts.data.repo
 
 import android.content.Context
+import androidx.core.net.toUri
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+import com.example.map_kelompok_b_uts.data.datastore.DataStoreManager
 import com.example.map_kelompok_b_uts.detection.models.DetectionHistoryItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
-import androidx.core.net.toUri
 
 /*================================== Detection Repository ================================== */
 
 /**
- * Manages saving and retrieving detection history using DataStore.
- * Converts history items to/from a JSON string for persistence.
+ * Manages CRUD operations for detection history using DataStore.
  */
 class DetectionRepository(private val context: Context) {
 
-    // Unique DataStore instance for detection history
-    private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "detection_history")
+    // DataStore for saving detection history
+    private val dataStore: DataStore<Preferences> =
+        DataStoreManager.getDetectionHistoryDataStore(context.applicationContext)
 
     companion object {
-        // Key for storing the history JSON string in DataStore
+        // Limit how many detections we keep
+        private const val MAX_HISTORY_SIZE = 50
+
+        // Key for the history JSON in DataStore
         private val HISTORY_KEY = stringPreferencesKey("detection_history")
     }
 
     /**
-     * Provides a real-time flow of the detection history list.
+     * Exposes the detection history as a reactive stream.
      */
-    val historyFlow: Flow<List<DetectionHistoryItem>> = context.dataStore.data.map { preferences ->
-        // Get the stored JSON, or an empty array string if it's null
+    val historyFlow: Flow<List<DetectionHistoryItem>> = dataStore.data.map { preferences ->
         val jsonString = preferences[HISTORY_KEY] ?: "[]"
         parseHistoryJson(jsonString)
     }
 
     /**
-     * Adds a new detection result to the history.
+     * Saves a new detection result, trimming the list if it exceeds the size limit.
      */
     suspend fun saveDetection(item: DetectionHistoryItem) {
-        context.dataStore.edit { preferences ->
+        dataStore.edit { preferences ->
+            // Get current list
             val currentJson = preferences[HISTORY_KEY] ?: "[]"
             val currentList = parseHistoryJson(currentJson).toMutableList()
 
-            // Add new item to the top of the list
+            // Add new item to the top
             currentList.add(0, item)
 
-            // Limit history to the 50 most recent items to save space
-            if (currentList.size > 50) {
-                currentList.subList(50, currentList.size).clear()
+            // Keep the list from growing too large
+            if (currentList.size > MAX_HISTORY_SIZE) {
+                currentList.subList(MAX_HISTORY_SIZE, currentList.size).clear()
             }
 
+            // Save back to DataStore
             preferences[HISTORY_KEY] = serializeHistory(currentList)
         }
     }
 
     /**
-     * Removes a specific item from history by its ID.
+     * Deletes a specific item from history using its ID.
      */
     suspend fun deleteDetection(itemId: String) {
-        context.dataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             val currentJson = preferences[HISTORY_KEY] ?: "[]"
             val currentList = parseHistoryJson(currentJson).toMutableList()
 
-            // Find and remove the item with the matching ID
+            // Find and remove the item by its unique ID
             currentList.removeAll { it.id == itemId }
+
             preferences[HISTORY_KEY] = serializeHistory(currentList)
         }
     }
 
     /**
-     * Deletes all saved detection history.
+     * Wipes all detection history.
      */
     suspend fun clearHistory() {
-        context.dataStore.edit { preferences ->
-            preferences[HISTORY_KEY] = "[]" // Overwrite with an empty JSON array
+        dataStore.edit { preferences ->
+            preferences[HISTORY_KEY] = "[]"
         }
     }
 
     /**
-     * Converts a JSON string into a list of DetectionHistoryItem objects.
+     * Converts the JSON string from DataStore into a list of items.
      */
     private fun parseHistoryJson(json: String): List<DetectionHistoryItem> {
         return try {
             val jsonArray = JSONArray(json)
-            // Loop through the JSON array and map each object to a DetectionHistoryItem
             List(jsonArray.length()) { index ->
                 val jsonObject = jsonArray.getJSONObject(index)
                 DetectionHistoryItem(
@@ -98,14 +102,14 @@ class DetectionRepository(private val context: Context) {
                     confidence = jsonObject.getDouble("confidence").toFloat()
                 )
             }
-        } catch (_: Exception) {
-            // If parsing fails, return an empty list to prevent crashes
+        } catch (e: Exception) {
+            // On error, return empty list to prevent app crash
             emptyList()
         }
     }
 
     /**
-     * Converts a list of DetectionHistoryItem objects into a JSON string for storage.
+     * Converts the list of items back into a JSON string for DataStore.
      */
     private fun serializeHistory(items: List<DetectionHistoryItem>): String {
         val jsonArray = JSONArray()
@@ -125,11 +129,13 @@ class DetectionRepository(private val context: Context) {
 
 /*================================== More Explanation ================================== */
 /*
- * 1. DataStore:just read on OnboardingPreference i tired to type its again
+ * 1. DataStore: Modern data storage solution, replaces SharedPreferences.
  *
- * 2. JSON (JSONArray/JSONObject): A lightweight text format for data interchange. Used here to store a list of objects as a single string.
+ * 2. Flow: A stream of data that can be collected asynchronously.
  *
- * 3. Uri (Uniform Resource Identifier): A reference to a resource, like an image file path on the device.
+ * 3. suspend fun: A function that can be paused and resumed, used for coroutines.
  *
- * 4. Serialize/Parse: Serialization is converting an object into a string (or byte stream). Parsing is the reverse process.
+ * 4. dataStore.edit: A safe, transactional way to update data in DataStore.
+ *
+ * 5. companion object: Declares members that are tied to the class, not instances.
  */
