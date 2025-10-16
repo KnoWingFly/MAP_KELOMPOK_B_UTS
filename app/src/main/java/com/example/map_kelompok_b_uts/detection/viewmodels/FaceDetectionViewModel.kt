@@ -16,20 +16,21 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /*================================== ViewModel Definition ================================== */
+
 /**
- * Handles image processing simulation and history persistence.
+ * Manages UI state and business logic for the Mood Checker feature.
  */
 class FaceDetectionViewModel(application: Application) : AndroidViewModel(application) {
 
     /*================================== State & Repository ================================== */
 
-    // Handles data operations like saving/loading detection history.
+    // Handles saving & loading detection history from DataStore.
     private val repository = DetectionRepository(application.applicationContext)
 
-    // Private mutable state, only the ViewModel can change it.
+    // Private, mutable state that can only be changed within the ViewModel.
     private val _uiState = MutableStateFlow(FaceDetectionUiState())
 
-    // Public read-only state for the UI to observe.
+    // Public, read-only state for the UI to observe.
     val uiState: StateFlow<FaceDetectionUiState> = _uiState.asStateFlow()
 
     /*================================== Initialization ================================== */
@@ -40,12 +41,11 @@ class FaceDetectionViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
-     * Loads detection history from the repository.
+     * Observes the history flow from the repository to keep the UI in sync.
      */
     private fun loadHistory() {
-        // Launch a coroutine that lives as long as the ViewModel.
         viewModelScope.launch {
-            // Listen for any changes in the history data and update the UI.
+            // Collect emissions from the flow and update the UI state.
             repository.historyFlow.collect { historyList ->
                 _uiState.update { it.copy(history = historyList) }
             }
@@ -55,56 +55,54 @@ class FaceDetectionViewModel(application: Application) : AndroidViewModel(applic
     /*================================== UI Event Handlers ================================== */
 
     /**
-     * Puts the UI in a state to show the camera.
+     * Sets the state to show the camera.
      */
     fun openCamera() {
         _uiState.update { it.copy(currentState = DetectionState.CameraOpen) }
     }
 
     /**
-     * Closes the camera and returns to the default screen.
+     * Closes the camera and returns to the idle screen.
      */
     fun closeCamera() {
         _uiState.update { it.copy(currentState = DetectionState.Idle) }
     }
 
     /**
-     * Simulates ML analysis on a given image and saves the result.
+     * Simulates ML analysis on an image, generates a mood result, and saves it.
      */
     fun processImage(imageUri: Uri) {
         viewModelScope.launch {
             try {
-                // Set state to Processing to show loading indicators in UI.
+                // Show the processing/loading UI.
                 _uiState.update {
                     it.copy(
-                        currentState = DetectionState.Processing,
+                        currentState = DetectionState.Processing(imageUri),
                         processingProgress = 0f
                     )
                 }
 
-                /*
-                 * Fake a delay to simulate a real ML model processing the image.
-                 */
+                // Fake a delay to simulate real ML model processing.
                 for (i in 1..10) {
                     delay(150)
                     _uiState.update { it.copy(processingProgress = i / 10f) }
                 }
 
-                // Generate a random confidence score for demo purposes.
-                val confidence = (85..98).random() / 100f
+                // Generate fake results for demo purposes.
+                val confidence = (70..98).random() / 100f
+                val moodResult = simulateMoodAnalysis(confidence)
 
                 val detectionItem = DetectionHistoryItem(
                     imageUri = imageUri,
                     confidence = confidence,
-                    result = if (confidence > 0.9f) "Face Detected - High Confidence"
-                    else "Face Detected - Medium Confidence"
+                    result = moodResult
                 )
 
-                // Save the result to our persistent storage.
+                // Save the result to persistent storage.
                 repository.saveDetection(detectionItem)
 
                 // Update UI to show the final result.
-                // The history list updates automatically via the flow in loadHistory().
+                // The history list updates automatically because of the flow in loadHistory().
                 _uiState.update {
                     it.copy(
                         currentState = DetectionState.Result(detectionItem),
@@ -113,12 +111,10 @@ class FaceDetectionViewModel(application: Application) : AndroidViewModel(applic
                 }
 
             } catch (e: Exception) {
-                // If anything goes wrong, show an error state.
+                // If anything goes wrong, update UI to an error state.
                 _uiState.update {
                     it.copy(
-                        currentState = DetectionState.Error(
-                            e.message ?: "Unknown error occurred"
-                        )
+                        currentState = DetectionState.Error(e.message ?: "Unknown error occurred")
                     )
                 }
             }
@@ -126,7 +122,7 @@ class FaceDetectionViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
-     * Resets the UI back to its initial, idle state.
+     * Resets the UI back to the main screen after viewing a result.
      */
     fun returnToIdle() {
         _uiState.update {
@@ -138,24 +134,23 @@ class FaceDetectionViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
-     * Triggers the info dialog to be shown.
+     * Shows the information dialog.
      */
     fun showInfoDialog() {
         _uiState.update { it.copy(showInfoDialog = true) }
     }
 
     /**
-     * Triggers the info dialog to be hidden.
+     * Hides the information dialog.
      */
     fun hideInfoDialog() {
         _uiState.update { it.copy(showInfoDialog = false) }
     }
 
-
     /*================================== History Management ================================== */
 
     /**
-     * Clears the entire detection history.
+     * Deletes all items from the detection history.
      */
     fun clearHistory() {
         viewModelScope.launch {
@@ -164,31 +159,41 @@ class FaceDetectionViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
-     * Deletes a single item from the history.
+     * Deletes a specific item from the history by its ID.
      */
     fun deleteHistoryItem(itemId: String) {
         viewModelScope.launch {
             repository.deleteDetection(itemId)
         }
     }
-}
 
+    /*================================== Helper Functions ================================== */
+
+    /**
+     * Fakes a mood analysis result for the demo.
+     */
+    private fun simulateMoodAnalysis(confidence: Float): String {
+        val possibleMoods = listOf("Happy", "Neutral", "Sad", "Surprised")
+
+        // Return "Neutral" if confidence is low.
+        if (confidence < 0.75f) {
+            return "Neutral"
+        }
+
+        // Otherwise, pick a random mood for the demo.
+        return possibleMoods.random()
+    }
+}
 
 /*================================== More Explanation ================================== */
 /*
- * 1. AndroidViewModel: ViewModel that includes the Application context.
+ * 1. AndroidViewModel: A ViewModel that includes the Application context, useful for accessing system services.
  *
- * 2. viewModelScope: Coroutine scope tied to ViewModel lifecycle; auto-cancels when ViewModel is cleared.
+ * 2. viewModelScope: A coroutine scope tied to the ViewModel's lifecycle; automatically cancelled when the ViewModel is cleared.
  *
- * 3. MutableStateFlow: A state-holder observable flow that emits current and new state updates.
+ * 3. MutableStateFlow: An observable state holder that emits updates to its collectors.
  *
- * 4. StateFlow: A read-only version of MutableStateFlow, used to expose state to the UI.
+ * 4. asStateFlow: Exposes a mutable flow as a read-only StateFlow to prevent external modification.
  *
- * 5. asStateFlow(): Converts a MutableStateFlow to a read-only StateFlow.
- *
- * 6. .update {}: A thread-safe way to update the value of a MutableStateFlow.
- *
- * 7. .collect {}: A terminal flow operator that collects values emitted by the flow.
- *
- * 8. Uri: Uniform Resource Identifier; a reference to a resource, like an image file path.
+ * 5. update: A thread-safe extension function to atomically update the value of a MutableStateFlow.
  */

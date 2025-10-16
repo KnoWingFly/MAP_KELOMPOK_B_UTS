@@ -12,14 +12,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -39,31 +42,35 @@ import java.util.*
 /*================================== Face Detection Screen ================================== */
 
 /**
- * Main screen with ViewModel - handles state management
+ * Stateful component that manages the screen's logic and navigates between different states.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FaceDetectionScreen(
     viewModel: FaceDetectionViewModel = viewModel(),
     onCameraStateChange: (isCameraActive: Boolean) -> Unit = {}
 ) {
+    // Subscribes the UI to state changes from the ViewModel.
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
+    // Notifies the parent composable whenever the camera's active state changes.
     LaunchedEffect(uiState.currentState) {
         val isCameraActive = uiState.currentState is DetectionState.CameraOpen
         onCameraStateChange(isCameraActive)
     }
 
+    // Modern way to handle picking an image from the gallery.
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         uri?.let {
+            // Copy to internal storage for reliable, long-term access.
             val copiedUri = copyImageToInternalStorage(context, it)
             viewModel.processImage(copiedUri ?: it)
         }
     }
 
+    // Modern way to handle the camera permission request.
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
@@ -72,6 +79,7 @@ fun FaceDetectionScreen(
         }
     }
 
+    // This block acts as a router, displaying different content based on the current state.
     when (val state = uiState.currentState) {
         is DetectionState.CameraOpen -> {
             CameraScreen(
@@ -83,8 +91,20 @@ fun FaceDetectionScreen(
             )
         }
         is DetectionState.Processing, is DetectionState.Result -> {
-            val detectionItem = if (state is DetectionState.Result) state.item else null
+            // Show result screen, displaying the image immediately while processing.
+            val imageUri: Uri
+            val detectionItem: DetectionHistoryItem?
+
+            if (state is DetectionState.Processing) {
+                imageUri = state.imageUri
+                detectionItem = null
+            } else {
+                imageUri = (state as DetectionState.Result).item.imageUri
+                detectionItem = state.item
+            }
+
             DetectionResultScreen(
+                imageUri = imageUri,
                 detectionItem = detectionItem,
                 isProcessing = state is DetectionState.Processing,
                 processingProgress = uiState.processingProgress,
@@ -92,7 +112,7 @@ fun FaceDetectionScreen(
             )
         }
         else -> {
-            // Call the stateless UI content composable
+            // Default idle state, show the main screen content.
             FaceDetectionScreenContent(
                 uiState = uiState,
                 onCameraClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
@@ -107,9 +127,8 @@ fun FaceDetectionScreen(
 }
 
 /**
- * Stateless UI content - can be previewed
+ * The stateless UI content for the main Mood Checker screen. Easy to preview.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FaceDetectionScreenContent(
     uiState: FaceDetectionUiState,
@@ -120,59 +139,63 @@ private fun FaceDetectionScreenContent(
     onShowInfo: () -> Unit,
     onDismissInfo: () -> Unit
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Face Detection") },
-                actions = {
-                    IconButton(onClick = onShowInfo) {
-                        Icon(Icons.Default.Info, "Info")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+    // Using LazyColumn for performance, especially with a long history list.
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp),
+        contentPadding = PaddingValues(top = 24.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        // Screen header
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "AI Mood Checker",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
                 )
+                IconButton(onClick = onShowInfo) {
+                    Icon(Icons.Outlined.Info, "Info")
+                }
+            }
+        }
+        // Main instruction and action card
+        item {
+            InstructionCard(
+                onCameraClick = onCameraClick,
+                onGalleryClick = onGalleryClick
             )
         }
-    ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        // "How It Works" feature list
+        item { FeaturesCard() }
+        // History section, only shown if history is not empty
+        if (uiState.history.isNotEmpty()) {
             item {
-                InstructionCard(
-                    onCameraClick = onCameraClick,
-                    onGalleryClick = onGalleryClick
-                )
-            }
-
-            item { FeaturesCard() }
-
-            if (uiState.history.isNotEmpty()) {
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Detection History", style = MaterialTheme.typography.titleLarge)
-                        TextButton(onClick = onClearHistory) {
-                            Text("Clear All")
-                        }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Checkup History", style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = onClearHistory) {
+                        Text("Clear All")
                     }
                 }
-                items(uiState.history) { item ->
-                    HistoryCard(
-                        item = item,
-                        onDelete = { onDeleteItem(item.id) }
-                    )
-                }
-            } else {
-                item { EmptyHistoryCard() }
             }
+            items(uiState.history) { item ->
+                HistoryCard(
+                    item = item,
+                    onDelete = { onDeleteItem(item.id) }
+                )
+            }
+        } else {
+            // Placeholder for when history is empty
+            item { EmptyHistoryCard() }
         }
     }
 
@@ -184,36 +207,37 @@ private fun FaceDetectionScreenContent(
 /*================================== UI Components ================================== */
 
 /**
- * Main card with "Camera" and "Gallery" action buttons.
+ * Card with Camera and Gallery buttons to start a checkup.
  */
 @Composable
 private fun InstructionCard(onCameraClick: () -> Unit, onGalleryClick: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(4.dp, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp)
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Icon(Icons.Default.Face, null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-            Text("Face Detection", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            Icon(Icons.Default.EmojiEmotions, null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
+            Text("Mood & Emotion Checkup", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Text(
-                "Capture or select a photo to detect faces using our ML model",
+                "Get an AI-based mood analysis from your facial expression.",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onCameraClick, modifier = Modifier.weight(1f)) {
+                Button(onClick = onCameraClick, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
                     Icon(Icons.Default.CameraAlt, null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Camera")
                 }
-                OutlinedButton(onClick = onGalleryClick, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = onGalleryClick, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
                     Icon(Icons.Default.PhotoLibrary, null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Gallery")
@@ -224,18 +248,23 @@ private fun InstructionCard(onCameraClick: () -> Unit, onGalleryClick: () -> Uni
 }
 
 /**
- * A simple card listing the features of the detection model.
+ * A card explaining the features of the mood analysis.
  */
 @Composable
 private fun FeaturesCard() {
-    Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(2.dp, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp)
+    ) {
         Column(modifier = Modifier.padding(20.dp)) {
-            Text("What We Detect", style = MaterialTheme.typography.titleMedium)
+            Text("How It Works", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(12.dp))
-            FeatureItem(Icons.Default.CheckCircle, "Face presence and positioning")
-            FeatureItem(Icons.Default.CheckCircle, "Facial landmarks detection")
-            FeatureItem(Icons.Default.CheckCircle, "Confidence score analysis")
-            FeatureItem(Icons.Default.CheckCircle, "Image quality assessment")
+            FeatureItem(Icons.Default.AutoAwesome, "Analyzes Facial Expressions")
+            FeatureItem(Icons.Default.Psychology, "Identifies Key Emotion Indicators")
+            FeatureItem(Icons.Default.StackedLineChart, "Provides a Mood Confidence Score")
+            FeatureItem(Icons.Default.HighQuality, "Ensures Image is Clear for Analysis")
         }
     }
 }
@@ -253,11 +282,16 @@ private fun FeatureItem(icon: ImageVector, text: String) {
 }
 
 /**
- * Displays a single item from the detection history.
+ * Displays a single item from the checkup history.
  */
 @Composable
 private fun HistoryCard(item: DetectionHistoryItem, onDelete: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(2.dp, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp)
+    ) {
         Row(
             modifier = Modifier.padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -266,7 +300,7 @@ private fun HistoryCard(item: DetectionHistoryItem, onDelete: () -> Unit) {
             AsyncImage(
                 model = item.imageUri,
                 contentDescription = "Detection thumbnail",
-                modifier = Modifier.size(80.dp).clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.size(80.dp).clip(RoundedCornerShape(12.dp)),
                 contentScale = ContentScale.Crop
             )
             Column(Modifier.weight(1f)) {
@@ -292,12 +326,13 @@ private fun HistoryCard(item: DetectionHistoryItem, onDelete: () -> Unit) {
 }
 
 /**
- * A placeholder card shown when the detection history is empty.
+ * A placeholder card shown when the checkup history is empty.
  */
 @Composable
 private fun EmptyHistoryCard() {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(
@@ -306,9 +341,9 @@ private fun EmptyHistoryCard() {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Icon(Icons.Default.HistoryToggleOff, null, modifier = Modifier.size(48.dp))
-            Text("No detection history yet", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+            Text("No Checkup History Yet", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             Text(
-                "Capture or select a photo to get started",
+                "Use the camera or gallery to start your first mood checkup.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center
@@ -318,22 +353,22 @@ private fun EmptyHistoryCard() {
 }
 
 /**
- * An AlertDialog that provides information about the feature and a privacy notice.
+ * An AlertDialog with info about the feature and a privacy notice.
  */
 @Composable
 private fun InfoDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Info, null) },
-        title = { Text("About Face Detection") },
+        title = { Text("About Mood Checker") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("How it works:", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "1. Capture a photo or select one from your gallery.\n" +
-                            "2. Our ML model analyzes the image locally.\n" +
-                            "3. You'll get results on face presence and confidence.\n" +
-                            "4. Detections are saved to your history.",
+                            "2. Our ML model analyzes the image locally on your device.\n" +
+                            "3. You'll get results on your detected mood and a confidence score.\n" +
+                            "4. Your checkups are saved to your private history.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(8.dp))
@@ -354,7 +389,9 @@ private fun InfoDialog(onDismiss: () -> Unit) {
 /*================================== Helper Functions ================================== */
 
 /**
- * Formats a timestamp
+ * Formats a timestamp into a readable date and time string.
+ * @param timestamp The time in milliseconds since epoch.
+ * @return A formatted string like "Oct 16, 2025 • 12:12".
  */
 private fun formatTimestamp(timestamp: Long): String {
     val sdf = SimpleDateFormat("MMM dd, yyyy • HH:mm", Locale.getDefault())
@@ -362,19 +399,22 @@ private fun formatTimestamp(timestamp: Long): String {
 }
 
 /**
- * Copies an image from a given URI to the app's private internal storage
+ * Copies an image URI to the app's private internal storage.
+ * This ensures the app has persistent access, even if the original is deleted.
+ * @param context The application context.
+ * @param uri The URI of the image to copy.
+ * @return A new URI pointing to the copied file, or null if it failed.
  */
 private fun copyImageToInternalStorage(context: Context, uri: Uri): Uri? {
     return try {
-        // Get an input stream to read the original image data
         val inputStream = context.contentResolver.openInputStream(uri) ?: return null
 
-        // Create a destination directory in the app's private files area
+        // Create a unique file in our app's private directory
         val storageDir = File(context.filesDir, "detection_images").apply { mkdirs() }
         val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
         val imageFile = File(storageDir, "IMG_${timeStamp}.jpg")
 
-        // Copy the data from the input stream to the output stream (app new file)
+        // Copy data from the source URI to our new file
         inputStream.use { input ->
             imageFile.outputStream().use { output ->
                 input.copyTo(output)
@@ -389,137 +429,56 @@ private fun copyImageToInternalStorage(context: Context, uri: Uri): Uri? {
 
 /*================================== Preview Composables ================================== */
 
-@Preview(name = "Face Detection Screen Light", showBackground = true)
+@Preview(name = "Mood Checker Screen Light", showBackground = true)
 @Composable
 private fun FaceDetectionScreenPreviewLight() {
     MAPUTSTheme (darkTheme = false) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            FaceDetectionScreenContent(
-                uiState = FaceDetectionUiState(
-                    currentState = DetectionState.Idle,
-                    history = emptyList(),
-                    showInfoDialog = false,
-                    processingProgress = 0f
-                ),
-                onCameraClick = {},
-                onGalleryClick = {},
-                onClearHistory = {},
-                onDeleteItem = {},
-                onShowInfo = {},
-                onDismissInfo = {}
-            )
-        }
+        FaceDetectionScreenContent(
+            uiState = FaceDetectionUiState(history = emptyList()),
+            onCameraClick = {},
+            onGalleryClick = {},
+            onClearHistory = {},
+            onDeleteItem = {},
+            onShowInfo = {},
+            onDismissInfo = {}
+        )
     }
 }
 
-@Preview(name = "Face Detection with History", showBackground = true)
+@Preview(name = "Mood Checker with History Light", showBackground = true)
 @Composable
 private fun FaceDetectionScreenPreviewWithHistory() {
     MAPUTSTheme (darkTheme = false) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            FaceDetectionScreenContent(
-                uiState = FaceDetectionUiState(
-                    currentState = DetectionState.Idle,
-                    history = listOf(
-                        DetectionHistoryItem(
-                            id = "1",
-                            imageUri = Uri.EMPTY,
-                            result = "Face detected",
-                            confidence = 0.95f,
-                            timestamp = System.currentTimeMillis()
-                        ),
-                        DetectionHistoryItem(
-                            id = "2",
-                            imageUri = Uri.EMPTY,
-                            result = "No face detected",
-                            confidence = 0.12f,
-                            timestamp = System.currentTimeMillis() - 3600000
-                        )
-                    ),
-                    showInfoDialog = false,
-                    processingProgress = 0f
-                ),
-                onCameraClick = {},
-                onGalleryClick = {},
-                onClearHistory = {},
-                onDeleteItem = {},
-                onShowInfo = {},
-                onDismissInfo = {}
-            )
-        }
+        FaceDetectionScreenContent(
+            uiState = FaceDetectionUiState(
+                history = listOf(
+                    DetectionHistoryItem("1", Uri.EMPTY, System.currentTimeMillis(), "Happy", 0.95f),
+                    DetectionHistoryItem("2", Uri.EMPTY, System.currentTimeMillis() - 3600000, "Neutral", 0.72f)
+                )
+            ),
+            onCameraClick = {},
+            onGalleryClick = {},
+            onClearHistory = {},
+            onDeleteItem = {},
+            onShowInfo = {},
+            onDismissInfo = {}
+        )
     }
 }
 
-@Preview(name = "Face Detection Dark", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Mood Checker Screen Dark", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun FaceDetectionScreenPreviewDark() {
     MAPUTSTheme (darkTheme = true) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            FaceDetectionScreenContent(
-                uiState = FaceDetectionUiState(
-                    currentState = DetectionState.Idle,
-                    history = emptyList(),
-                    showInfoDialog = false,
-                    processingProgress = 0f
-                ),
-                onCameraClick = {},
-                onGalleryClick = {},
-                onClearHistory = {},
-                onDeleteItem = {},
-                onShowInfo = {},
-                onDismissInfo = {}
-            )
-        }
-    }
-}
-
-@Preview(name = "Face Detection with History", showBackground = true)
-@Composable
-private fun FaceDetectionScreenPreviewWithHistoryDark() {
-    MAPUTSTheme (darkTheme = true) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            FaceDetectionScreenContent(
-                uiState = FaceDetectionUiState(
-                    currentState = DetectionState.Idle,
-                    history = listOf(
-                        DetectionHistoryItem(
-                            id = "1",
-                            imageUri = Uri.EMPTY,
-                            result = "Face detected",
-                            confidence = 0.95f,
-                            timestamp = System.currentTimeMillis()
-                        ),
-                        DetectionHistoryItem(
-                            id = "2",
-                            imageUri = Uri.EMPTY,
-                            result = "No face detected",
-                            confidence = 0.12f,
-                            timestamp = System.currentTimeMillis() - 3600000
-                        )
-                    ),
-                    showInfoDialog = false,
-                    processingProgress = 0f
-                ),
-                onCameraClick = {},
-                onGalleryClick = {},
-                onClearHistory = {},
-                onDeleteItem = {},
-                onShowInfo = {},
-                onDismissInfo = {}
-            )
-        }
+        FaceDetectionScreenContent(
+            uiState = FaceDetectionUiState(history = emptyList()),
+            onCameraClick = {},
+            onGalleryClick = {},
+            onClearHistory = {},
+            onDeleteItem = {},
+            onShowInfo = {},
+            onDismissInfo = {}
+        )
     }
 }
 
@@ -527,17 +486,13 @@ private fun FaceDetectionScreenPreviewWithHistoryDark() {
 /*
  * 1. ViewModel: A class that stores and manages UI-related data in a lifecycle-conscious way.
  *
- * 2. collectAsState: A Jetpack Compose function to collect values from a Flow and represent them as a State.
+ * 2. collectAsState: Collects values from a Flow and represents them as Compose State, triggering recomposition on new values.
  *
- * 3. rememberLauncherForActivityResult: A modern Jetpack Compose API to handle starting activities for a result (e.g., gallery, permissions).
+ * 3. rememberLauncherForActivityResult: A Compose API to handle starting activities for a result (e.g., gallery, permissions).
  *
- * 4. LaunchedEffect: A composable for running suspend functions in response to state changes, tied to the composable's lifecycle.
+ * 4. LaunchedEffect: Runs a coroutine when the composable enters the composition, tied to its lifecycle.
  *
- * 5. Scaffold: A standard Material Design layout component providing slots for top bars, bottom bars, FABs, etc.
+ * 5. LazyColumn: A vertically scrolling list that only composes and lays out visible items for performance.
  *
- * 6. LazyColumn: A vertically scrolling list that only composes and lays out the currently visible items. The Compose equivalent of RecyclerView.
- *
- * 7. ContentResolver: Provides applications access to the content model, used here to open a stream from a gallery URI.
- *
- * Note: Im to tired type this comment all one by one so i use AI for help
+ * 6. ContentResolver: Provides access to content models, used here to open a data stream from a gallery URI.
  */

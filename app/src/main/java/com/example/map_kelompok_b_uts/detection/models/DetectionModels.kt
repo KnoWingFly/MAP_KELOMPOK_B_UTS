@@ -28,7 +28,7 @@ sealed class DetectionState {
     object CameraOpen : DetectionState()
 
     /** An image is being analyzed, show a progress indicator. */
-    object Processing : DetectionState()
+    data class Processing(val imageUri: Uri) : DetectionState()
 
     /** Analysis is complete, show the result. */
     data class Result(val item: DetectionHistoryItem) : DetectionState()
