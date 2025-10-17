@@ -26,13 +26,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.map_kelompok_b_uts.detection.camera.CameraScreen
-import com.example.map_kelompok_b_uts.detection.result.DetectionResultScreen
 import com.example.map_kelompok_b_uts.detection.models.DetectionHistoryItem
 import com.example.map_kelompok_b_uts.detection.models.DetectionState
 import com.example.map_kelompok_b_uts.detection.models.FaceDetectionUiState
+import com.example.map_kelompok_b_uts.detection.result.DetectionResultScreen
 import com.example.map_kelompok_b_uts.detection.viewmodels.FaceDetectionViewModel
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 import java.io.File
@@ -127,7 +128,7 @@ fun FaceDetectionScreen(
 }
 
 /**
- * The stateless UI content for the main Mood Checker screen. Easy to preview.
+ * The stateless UI content for the main Mood Checker screen.
  */
 @Composable
 private fun FaceDetectionScreenContent(
@@ -139,66 +140,79 @@ private fun FaceDetectionScreenContent(
     onShowInfo: () -> Unit,
     onDismissInfo: () -> Unit
 ) {
-    // Using LazyColumn for performance, especially with a long history list.
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 24.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+    // to ensure consistency with the DashboardScreen.
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
     ) {
-        // Screen header
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "AI Mood Checker",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                IconButton(onClick = onShowInfo) {
-                    Icon(Icons.Outlined.Info, "Info")
-                }
-            }
-        }
-        // Main instruction and action card
-        item {
-            InstructionCard(
-                onCameraClick = onCameraClick,
-                onGalleryClick = onGalleryClick
-            )
-        }
-        // "How It Works" feature list
-        item { FeaturesCard() }
-        // History section, only shown if history is not empty
-        if (uiState.history.isNotEmpty()) {
+        // Using LazyColumn for performance, especially with a long history list.
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            // Screen header
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Checkup History", style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = onClearHistory) {
-                        Text("Clear All")
+                    Text(
+                        text = "AI Mood Checker",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    IconButton(onClick = onShowInfo) {
+                        Icon(Icons.Outlined.Info, "Info", tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
                     }
                 }
             }
-            items(uiState.history) { item ->
-                HistoryCard(
-                    item = item,
-                    onDelete = { onDeleteItem(item.id) }
+            // Main instruction and action card
+            item {
+                InstructionCard(
+                    onCameraClick = onCameraClick,
+                    onGalleryClick = onGalleryClick
                 )
             }
-        } else {
-            // Placeholder for when history is empty
-            item { EmptyHistoryCard() }
+            // "How It Works" feature list
+            item { FeaturesCard() }
+            // History section, only shown if history is not empty
+            if (uiState.history.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Checkup History",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        TextButton(onClick = onClearHistory) {
+                            Text("Clear All")
+                        }
+                    }
+                }
+                // Using a key helps Compose efficiently update the list.
+                items(uiState.history, key = { it.id }) { item ->
+                    HistoryCard(
+                        item = item,
+                        onDelete = { onDeleteItem(item.id) }
+                    )
+                }
+            } else {
+                // Placeholder for when history is empty
+                item { EmptyHistoryCard() }
+            }
+            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 
+    // Show dialog conditionally based on state.
     if (uiState.showInfoDialog) {
         InfoDialog(onDismiss = onDismissInfo)
     }
@@ -215,7 +229,9 @@ private fun InstructionCard(onCameraClick: () -> Unit, onGalleryClick: () -> Uni
         modifier = Modifier
             .fillMaxWidth()
             .shadow(4.dp, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(20.dp),
+        // DESIGN-NOTE: Using `surface` color for cards to match the dashboard.
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
@@ -223,7 +239,13 @@ private fun InstructionCard(onCameraClick: () -> Unit, onGalleryClick: () -> Uni
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Icon(Icons.Default.EmojiEmotions, null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-            Text("Mood & Emotion Checkup", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            Text(
+                "Mood & Emotion Checkup",
+                // DESIGN-NOTE: Using specific font sizes and weights for consistency.
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
             Text(
                 "Get an AI-based mood analysis from your facial expression.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -232,6 +254,7 @@ private fun InstructionCard(onCameraClick: () -> Unit, onGalleryClick: () -> Uni
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // DESIGN-NOTE: Buttons now use a 12.dp rounded corner shape like in the dashboard.
                 Button(onClick = onCameraClick, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
                     Icon(Icons.Default.CameraAlt, null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
@@ -248,7 +271,7 @@ private fun InstructionCard(onCameraClick: () -> Unit, onGalleryClick: () -> Uni
 }
 
 /**
- * A card explaining the features of the mood analysis.
+ * A card explaining the features of the mood analysis. Styled like `ActivityCard`.
  */
 @Composable
 private fun FeaturesCard() {
@@ -256,11 +279,16 @@ private fun FeaturesCard() {
         modifier = Modifier
             .fillMaxWidth()
             .shadow(2.dp, RoundedCornerShape(16.dp)),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
-            Text("How It Works", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(12.dp))
+            Text(
+                "How It Works",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(Modifier.height(16.dp))
             FeatureItem(Icons.Default.AutoAwesome, "Analyzes Facial Expressions")
             FeatureItem(Icons.Default.Psychology, "Identifies Key Emotion Indicators")
             FeatureItem(Icons.Default.StackedLineChart, "Provides a Mood Confidence Score")
@@ -270,19 +298,19 @@ private fun FeaturesCard() {
 }
 
 /**
- * A single row used inside the FeaturesCard.
+ * A single row used inside the FeaturesCard, with consistent spacing and styling.
  */
 @Composable
 private fun FeatureItem(icon: ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 6.dp)) {
         Icon(icon, null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(16.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 /**
- * Displays a single item from the checkup history.
+ * Displays a single item from the checkup history, styled like the `ActivityCard`.
  */
 @Composable
 private fun HistoryCard(item: DetectionHistoryItem, onDelete: () -> Unit) {
@@ -290,28 +318,30 @@ private fun HistoryCard(item: DetectionHistoryItem, onDelete: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .shadow(2.dp, RoundedCornerShape(16.dp)),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AsyncImage(
                 model = item.imageUri,
                 contentDescription = "Detection thumbnail",
-                modifier = Modifier.size(80.dp).clip(RoundedCornerShape(12.dp)),
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(RoundedCornerShape(12.dp)),
                 contentScale = ContentScale.Crop
             )
-            Column(Modifier.weight(1f)) {
-                Text(item.result, style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(4.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(item.result, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 Text(
                     "Confidence: ${(item.confidence * 100).toInt()}%",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Medium
                 )
-                Spacer(Modifier.height(4.dp))
                 Text(
                     formatTimestamp(item.timestamp),
                     style = MaterialTheme.typography.bodySmall,
@@ -336,16 +366,24 @@ private fun EmptyHistoryCard() {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(32.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Icon(Icons.Default.HistoryToggleOff, null, modifier = Modifier.size(48.dp))
-            Text("No Checkup History Yet", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+            Icon(Icons.Default.HistoryToggleOff, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "No Checkup History Yet",
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text(
                 "Use the camera or gallery to start your first mood checkup.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                 textAlign = TextAlign.Center
             )
         }
@@ -360,22 +398,18 @@ private fun InfoDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Info, null) },
-        title = { Text("About Mood Checker") },
+        title = { Text("About Mood Checker", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("How it works:", style = MaterialTheme.typography.titleSmall)
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
-                    "1. Capture a photo or select one from your gallery.\n" +
-                            "2. Our ML model analyzes the image locally on your device.\n" +
-                            "3. You'll get results on your detected mood and a confidence score.\n" +
-                            "4. Your checkups are saved to your private history.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(Modifier.height(8.dp))
-                Text("Privacy Notice:", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "All processing is done on your device. Your photos are never uploaded to any server.",
+                    "This feature uses a machine learning model to analyze facial expressions from an image. All processing happens securely on your device—your photos are never uploaded to any server.",
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                )
+                Text(
+                    "Disclaimer: This is not a medical diagnosis. It is an AI-based tool for informational purposes only. Please consult a healthcare professional for any mental health concerns.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
@@ -390,20 +424,15 @@ private fun InfoDialog(onDismiss: () -> Unit) {
 
 /**
  * Formats a timestamp into a readable date and time string.
- * @param timestamp The time in milliseconds since epoch.
- * @return A formatted string like "Oct 16, 2025 • 12:12".
  */
 private fun formatTimestamp(timestamp: Long): String {
+    // Defines date format for display
     val sdf = SimpleDateFormat("MMM dd, yyyy • HH:mm", Locale.getDefault())
     return sdf.format(Date(timestamp))
 }
 
 /**
  * Copies an image URI to the app's private internal storage.
- * This ensures the app has persistent access, even if the original is deleted.
- * @param context The application context.
- * @param uri The URI of the image to copy.
- * @return A new URI pointing to the copied file, or null if it failed.
  */
 private fun copyImageToInternalStorage(context: Context, uri: Uri): Uri? {
     return try {
@@ -432,7 +461,7 @@ private fun copyImageToInternalStorage(context: Context, uri: Uri): Uri? {
 @Preview(name = "Mood Checker Screen Light", showBackground = true)
 @Composable
 private fun FaceDetectionScreenPreviewLight() {
-    MAPUTSTheme (darkTheme = false) {
+    MAPUTSTheme(darkTheme = false) {
         FaceDetectionScreenContent(
             uiState = FaceDetectionUiState(history = emptyList()),
             onCameraClick = {},
@@ -448,7 +477,7 @@ private fun FaceDetectionScreenPreviewLight() {
 @Preview(name = "Mood Checker with History Light", showBackground = true)
 @Composable
 private fun FaceDetectionScreenPreviewWithHistory() {
-    MAPUTSTheme (darkTheme = false) {
+    MAPUTSTheme(darkTheme = false) {
         FaceDetectionScreenContent(
             uiState = FaceDetectionUiState(
                 history = listOf(
@@ -469,7 +498,7 @@ private fun FaceDetectionScreenPreviewWithHistory() {
 @Preview(name = "Mood Checker Screen Dark", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun FaceDetectionScreenPreviewDark() {
-    MAPUTSTheme (darkTheme = true) {
+    MAPUTSTheme(darkTheme = true) {
         FaceDetectionScreenContent(
             uiState = FaceDetectionUiState(history = emptyList()),
             onCameraClick = {},
@@ -484,15 +513,15 @@ private fun FaceDetectionScreenPreviewDark() {
 
 /*================================== More Explanation ================================== */
 /*
- * 1. ViewModel: A class that stores and manages UI-related data in a lifecycle-conscious way.
+ * 1. viewModel: An Architecture Component that stores UI-related data and survives config changes.
  *
- * 2. collectAsState: Collects values from a Flow and represents them as Compose State, triggering recomposition on new values.
+ * 2. collectAsState: Collects values from a StateFlow and represents the latest value as a Compose State.
  *
- * 3. rememberLauncherForActivityResult: A Compose API to handle starting activities for a result (e.g., gallery, permissions).
+ * 3. LaunchedEffect: Runs a coroutine when a key changes. Used for side-effects tied to the UI lifecycle.
  *
- * 4. LaunchedEffect: Runs a coroutine when the composable enters the composition, tied to its lifecycle.
+ * 4. rememberLauncherForActivityResult: The modern Compose way to handle activity results like permissions or file picking.
  *
- * 5. LazyColumn: A vertically scrolling list that only composes and lays out visible items for performance.
+ * 5. ActivityResultContracts: Pre-built contracts for common intents (e.g., RequestPermission, GetContent).
  *
- * 6. ContentResolver: Provides access to content models, used here to open a data stream from a gallery URI.
+ * 6. LazyColumn: A vertically scrolling list that only composes visible items, for better performance.
  */

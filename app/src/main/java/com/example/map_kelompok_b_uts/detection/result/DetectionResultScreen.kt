@@ -2,16 +2,14 @@ package com.example.map_kelompok_b_uts.detection.result
 
 import android.net.Uri
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.SentimentSatisfied
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +23,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.map_kelompok_b_uts.detection.models.DetectionHistoryItem
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
@@ -33,6 +32,7 @@ import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 
 /**
  * A stateful wrapper that displays the mood analysis result, handling both
+ * the processing and final result states.
  */
 @Composable
 fun DetectionResultScreen(
@@ -63,57 +63,64 @@ private fun DetectionResultScreenContent(
     processingProgress: Float,
     onClose: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 20.dp)
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally
+    // across all screens, matching the Dashboard and FaceDetection screens.
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
     ) {
-        // Header with title and close button
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 24.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxSize()
+                .padding(horizontal = 20.dp)
+                .verticalScroll(rememberScrollState()), // Makes content scrollable if it overflows
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = "Analysis Result",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            IconButton(onClick = onClose) {
-                Icon(Icons.Default.Close, "Close")
+            // Header with title and close button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // DESIGN-NOTE: Standardized typography to match section headers in the Dashboard.
+                Text(
+                    text = "Analysis Result",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Default.Close, "Close", tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
+                }
             }
-        }
 
-        // The user's image being analyzed
-        AsyncImage(
-            model = imageUri,
-            contentDescription = "Analyzed Image",
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .shadow(4.dp, RoundedCornerShape(20.dp))
-                .clip(RoundedCornerShape(20.dp)),
-            contentScale = ContentScale.Crop
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Show either the progress indicator or the final results.
-        if (isProcessing) {
-            ProcessingIndicator(progress = processingProgress)
-        } else if (detectionItem != null) {
-            DetectionResults(
-                detectionItem = detectionItem,
-                onClose = onClose
+            // The user's image being analyzed
+            AsyncImage(
+                model = imageUri,
+                contentDescription = "Analyzed Image",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f) // Ensures the image is a square
+                    .shadow(4.dp, RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(20.dp)),
+                contentScale = ContentScale.Crop
             )
-        }
 
-        Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Show either the progress indicator or the final results.
+            if (isProcessing) {
+                ProcessingIndicator(progress = processingProgress)
+            } else if (detectionItem != null) {
+                DetectionResults(
+                    detectionItem = detectionItem,
+                    onClose = onClose
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+        }
     }
 }
 
@@ -125,13 +132,19 @@ private fun DetectionResultScreenContent(
 @Composable
 private fun ProcessingIndicator(progress: Float) {
     // Animates the progress value smoothly instead of jumping.
-    val animatedProgress by animateFloatAsState(targetValue = progress, label = "ProcessingProgressAnimation")
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = tween(500), // Smooth animation spec
+        label = "ProcessingProgressAnimation"
+    )
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .shadow(4.dp, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(20.dp),
+        // DESIGN-NOTE: Explicitly using `surface` color for cards to match the dashboard.
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
@@ -143,7 +156,8 @@ private fun ProcessingIndicator(progress: Float) {
             Text(
                 "${(animatedProgress * 100).toInt()}%",
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
             )
             LinearProgressIndicator(
                 progress = { animatedProgress },
@@ -167,7 +181,11 @@ private fun DetectionResults(
 ) {
     val resultColor = getMoodColor(detectionItem.result)
     val resultIcon = getMoodIcon(detectionItem.result)
-    val animatedConfidence by animateFloatAsState(targetValue = detectionItem.confidence, label = "ConfidenceAnimation")
+    val animatedConfidence by animateFloatAsState(
+        targetValue = detectionItem.confidence,
+        animationSpec = tween(durationMillis = 1000),
+        label = "ConfidenceAnimation"
+    )
 
     // Helper to get descriptive text for confidence
     fun getConfidenceText(confidence: Float): String {
@@ -187,7 +205,8 @@ private fun DetectionResults(
             modifier = Modifier
                 .fillMaxWidth()
                 .shadow(4.dp, RoundedCornerShape(20.dp)),
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),
@@ -196,16 +215,24 @@ private fun DetectionResults(
             ) {
                 Icon(imageVector = resultIcon, "Result Icon", modifier = Modifier.size(64.dp), tint = resultColor)
                 Text(detectionItem.result, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text(getConfidenceText(animatedConfidence), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // DESIGN-NOTE: Adjusted typography and color for secondary text to match the dashboard style.
+                Text(
+                    getConfidenceText(animatedConfidence),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                )
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Custom progress bar to visualize the confidence score
+                /*
+                 * Custom progress bar built by layering Boxes.
+                 */
                 Box(contentAlignment = Alignment.Center) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(28.dp)
                             .clip(RoundedCornerShape(14.dp))
+                            // DESIGN-NOTE: Using `surfaceVariant` for the track background, a common pattern in the dashboard.
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                     ) {
                         Box(
@@ -224,7 +251,11 @@ private fun DetectionResults(
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 // Static analysis details
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Analysis Details", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Analysis Details",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium
+                    )
                     InfoRow(title = "Expression Clarity:", value = "Good")
                     InfoRow(title = "Face Orientation:", value = "Frontal")
                     InfoRow(title = "Image Quality:", value = "Sufficient")
@@ -238,7 +269,7 @@ private fun DetectionResults(
 }
 
 /**
- * A simple row for displaying a key-value pair.
+ * A simple row for displaying a key-value pair, with consistent styling.
  */
 @Composable
 private fun InfoRow(title: String, value: String) {
@@ -246,7 +277,7 @@ private fun InfoRow(title: String, value: String) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
         Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -256,14 +287,13 @@ private fun InfoRow(title: String, value: String) {
 /**
  * Returns a color based on the detected mood string.
  */
-@Composable
 private fun getMoodColor(mood: String): Color {
     return when (mood.lowercase()) {
-        "happy", "joyful" -> Color(0xFF4CAF50) // Green
-        "neutral" -> Color(0xFFFFC107) // Amber
-        "sad", "depressed" -> MaterialTheme.colorScheme.error
-        "surprised" -> Color(0xFF2196F3) // Blue
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        "happy", "joyful" -> Color(0xFF4CAF93)
+        "neutral" -> Color(0xFFFFC107)
+        "sad", "depressed" -> Color(0xFFE57373)
+        "surprised" -> Color(0xFF4FC3F7)
+        else -> Color.Gray
     }
 }
 
@@ -272,9 +302,10 @@ private fun getMoodColor(mood: String): Color {
  */
 private fun getMoodIcon(mood: String): ImageVector {
     return when (mood.lowercase()) {
-        "happy", "joyful" -> Icons.Default.SentimentSatisfied
-        "neutral" -> Icons.Default.CheckCircle
-        "sad", "depressed" -> Icons.Default.Warning
+        "happy", "joyful" -> Icons.Default.SentimentVerySatisfied
+        "neutral" -> Icons.Default.SentimentNeutral
+        "sad", "depressed" -> Icons.Default.SentimentVeryDissatisfied
+        "surprised" -> Icons.Default.Bolt
         else -> Icons.Default.CheckCircle
     }
 }
@@ -339,9 +370,19 @@ private fun DetectionResultNeutralDarkPreview() {
 
 /*================================== More Explanation ================================== */
 /*
- * 1. animateFloatAsState: A Compose function that animates a float value when its target changes.
+ * 1. @Composable: Marks a function as a Jetpack Compose UI component.
  *
- * 2. StrokeCap: Defines the shape used at the ends of a stroked line, like in a progress bar.
+ * 2. Uri: Uniform Resource Identifier, a reference to data (like an image file path).
  *
- * 3. Coil (AsyncImage): A popular image loading library for Android, simplifies loading images from URLs or URIs.
+ * 3. rememberScrollState: Creates and remembers state for a scrollable component, like its current position.
+ *
+ * 4. animateFloatAsState: Animates a float value when its target changes, triggering UI recomposition for each frame.
+ *
+ * 5. Coil / AsyncImage: A library for loading images from URLs or Uris asynchronously into the UI.
+ *
+ * 6. Modifier: An object that adds behavior to composables (e.g., padding, size, click listeners).
+ *
+ * 7. StrokeCap: Defines the shape drawn at the end of a line or stroke, like 'Round'.
+ *
+ * 8. @Preview: Annotation to show a preview of a composable within Android Studio without running on a device.
  */
