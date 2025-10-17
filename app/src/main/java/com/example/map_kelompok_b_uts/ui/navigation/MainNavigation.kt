@@ -2,6 +2,7 @@ package com.example.map_kelompok_b_uts.ui.navigation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
@@ -41,21 +42,12 @@ sealed class Screen(
     )
 
     /**
-     * Settings screen - App settings and preferences
-     */
-    data object Settings : Screen(
-        route = "settings",
-        title = "Settings",
-        icon = Icons.Default.Settings
-    )
-
-    /**
      * More screen - Additional features and options
      */
     data object More : Screen(
         route = "more",
-        title = "More",
-        icon = Icons.Default.MoreHoriz
+        title = "Wellness",
+        icon = Icons.Outlined.Spa
     )
 }
 
@@ -66,6 +58,5 @@ val bottomNavItems = listOf(
     Screen.Dashboard,
     Screen.FaceDetection,
     Screen.More,
-    Screen.Settings,
     Screen.Profile
 )

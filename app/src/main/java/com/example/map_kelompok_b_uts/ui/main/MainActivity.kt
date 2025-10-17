@@ -52,11 +52,11 @@ class MainMenuActivity : ComponentActivity() {
     private lateinit var authViewModel: AuthViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         // Allows the app to draw content behind the system bars (status, navigation).
         enableEdgeToEdge()
         // Initializes a time library for older Android versions.
         AndroidThreeTen.init(this)
-        super.onCreate(savedInstanceState)
 
         // Set up ViewModel to manage authentication state.
         val authRepository = AuthRepository(this)
@@ -78,11 +78,13 @@ class MainMenuActivity : ComponentActivity() {
 
                     /*
                      * A side-effect that runs whenever the sign-in state changes.
+                     * If the user is not signed in, it navigates to the AuthActivity.
                      */
                     LaunchedEffect(authState.isSignedIn) {
                         if (!authState.isSignedIn) {
                             val intent = Intent(context, AuthActivity::class.java)
                             context.startActivity(intent)
+                            // Finish this activity to prevent the user from returning with the back button.
                             (context as? ComponentActivity)?.finish()
                         }
                     }
@@ -207,17 +209,17 @@ fun MainMenuContent(
 
 /*================================== More Explanation ================================== */
 /*
- * 1. sealed class: A class that restricts inheritance, perfect for defining a fixed set of states or types, like navigation routes.
+ * 1. ComponentActivity: Base class for activities that use Jetpack Compose for UI.
  *
- * 2. enableEdgeToEdge: An AndroidX API that makes the app UI go fullscreen, drawing under the system status and navigation bars.
+ * 2. enableEdgeToEdge: Allows the app UI to draw under the system status and navigation bars.
  *
- * 3. collectAsStateWithLifecycle: Safely collects values from a Flow and represents them as Compose State in a lifecycle-aware manner.
+ * 3. ViewModelProvider: A utility for creating and retaining ViewModel instances.
  *
- * 4. LaunchedEffect: A composable for running suspend functions (side-effects) when the composable enters the composition, and cancels them when it leaves.
+ * 4. collectAsStateWithLifecycle: A lifecycle-aware way to collect a Flow and represent it as Compose State.
  *
- * 5. NavHost: A Composable that hosts a navigation graph, swapping out different screen composables based on the current route.
+ * 5. rememberSaveable: Remembers a value across configuration changes and process death.
  *
- * 6. popUpTo, launchSingleTop, restoreState: Navigation options that create a standard, non-stacking behavior for bottom navigation bars.
+ * 6. LaunchedEffect: Runs a coroutine when a key changes, useful for side-effects like navigation.
  *
- * 7. ViewModelProvider: A utility class that provides ViewModels, handling their lifecycle and ensuring a single instance is used.
+ * 7. Scaffold: A basic Material Design layout structure providing slots for top bars, bottom bars, etc.
  */
