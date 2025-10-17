@@ -25,12 +25,18 @@ import androidx.compose.ui.unit.sp
 import com.example.map_kelompok_b_uts.R
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 
+/*================================== Profile Screen UI ================================== */
+/**
+ * Main UI for the Profile Screen.
+ */
 @Composable
 fun ProfileScreen(
     email: String?,
     isDarkMode: Boolean,
     onDarkModeChange: (Boolean) -> Unit,
-    onSignOut: () -> Unit // ADDED: A function to call when logout is clicked
+    onSignOut: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+    onNavigateToAbout: () -> Unit
 ) {
     val username = remember(email) {
         email?.substringBefore("@") ?: "User"
@@ -39,12 +45,14 @@ fun ProfileScreen(
         email?.substringBefore("@")?.take(3)?.uppercase() ?: "U.N"
     }
 
+    // LazyColumn makes the screen scrollable and is efficient for long lists.
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .padding(bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // --- Screen Title ---
         item {
             Text(
                 text = "Profile",
@@ -54,6 +62,7 @@ fun ProfileScreen(
             )
         }
 
+        // --- Profile Header ---
         item {
             ProfileHeader(
                 name = username,
@@ -62,6 +71,7 @@ fun ProfileScreen(
             )
         }
 
+        // --- Settings Section ---
         item {
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -71,42 +81,55 @@ fun ProfileScreen(
                     isDarkMode = isDarkMode,
                     onDarkModeChange = onDarkModeChange
                 )
-                SettingsActionsCard()
-                // UPDATED: Pass the onSignOut function to the LogoutCard
+                SettingsActionsCard(
+                    onSettingsClick = onNavigateToSettings,
+                    onAboutClick = onNavigateToAbout
+                )
+                // Pass the sign-out action down to the logout card.
                 LogoutCard(onSignOut = onSignOut)
             }
         }
     }
 }
 
-// ... (ProfileHeader and UserInfoCard are unchanged) ...
+/*================================== UI Components ================================== */
+/**
+ * Displays the profile header with an overlapping user card effect.
+ */
 @Composable
 fun ProfileHeader(name: String, email: String, userInitials: String) {
     Box(
         contentAlignment = Alignment.TopCenter,
         modifier = Modifier.fillMaxWidth()
     ) {
+        // Background image
         Image(
             painter = painterResource(id = R.drawable.profile_land),
             contentDescription = "Profile background illustration",
             modifier = Modifier
                 .fillMaxWidth()
                 .height(280.dp)
+                // Padding at the bottom of the IMAGE creates space for the card.
                 .padding(bottom = 56.dp),
             contentScale = ContentScale.Crop
         )
 
+        // User info card, sits on top of the image
         UserInfoCard(
             name = name,
             email = email,
             userInitials = userInitials,
             modifier = Modifier
+                // Align to the bottom of the Box, into the padded area.
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = 16.dp)
         )
     }
 }
 
+/**
+ * Card showing user avatar (initials), name, and email.
+ */
 @Composable
 fun UserInfoCard(name: String, email: String, userInitials: String, modifier: Modifier = Modifier) {
     Card(
@@ -120,6 +143,7 @@ fun UserInfoCard(name: String, email: String, userInitials: String, modifier: Mo
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // User avatar made from their initials
             Box(
                 modifier = Modifier
                     .size(64.dp)
@@ -151,7 +175,9 @@ fun UserInfoCard(name: String, email: String, userInitials: String, modifier: Mo
     }
 }
 
-
+/**
+ * A simple row with a toggle switch for dark mode.
+ */
 @Composable
 fun DarkModeToggle(
     isDarkMode: Boolean,
@@ -170,14 +196,14 @@ fun DarkModeToggle(
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .size(24.dp)
-                .rotate(-25f)
+                .rotate(-25f) // Slight rotation for style
         )
         Text(
             text = "Dark Mode",
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
             modifier = Modifier
-                .weight(1f)
+                .weight(1f) // Fills remaining horizontal space
                 .padding(start = 16.dp)
         )
         Switch(
@@ -193,8 +219,15 @@ fun DarkModeToggle(
     }
 }
 
+/**
+ * Groups general settings actions like "Settings" and "About App".
+ */
 @Composable
-fun SettingsActionsCard(modifier: Modifier = Modifier) {
+fun SettingsActionsCard(
+    modifier: Modifier = Modifier,
+    onSettingsClick: () -> Unit,
+    onAboutClick: () -> Unit
+) {
     Card(
         modifier = modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
@@ -204,8 +237,9 @@ fun SettingsActionsCard(modifier: Modifier = Modifier) {
             SettingsItem(
                 icon = Icons.Default.Settings,
                 text = "Settings",
-                onClick = { /* TODO: Handle settings click */ }
+                onClick = onSettingsClick
             )
+            // Visual separator between items
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 thickness = DividerDefaults.Thickness,
@@ -214,7 +248,7 @@ fun SettingsActionsCard(modifier: Modifier = Modifier) {
             SettingsItem(
                 icon = Icons.Default.Info,
                 text = "About App",
-                onClick = { /* TODO: Handle about app click */ }
+                onClick = onAboutClick
             )
         }
     }
@@ -222,12 +256,11 @@ fun SettingsActionsCard(modifier: Modifier = Modifier) {
 
 /**
  * A separate card for the "Log Out" action.
- * UPDATED: Now takes an onSignOut lambda to be executed on click.
  */
 @Composable
 fun LogoutCard(
     modifier: Modifier = Modifier,
-    onSignOut: () -> Unit // ADDED
+    onSignOut: () -> Unit
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -237,13 +270,15 @@ fun LogoutCard(
         SettingsItem(
             icon = Icons.AutoMirrored.Filled.Logout,
             text = "Log Out",
-            tint = MaterialTheme.colorScheme.error,
-            onClick = onSignOut // UPDATED: Use the passed-in function
+            tint = MaterialTheme.colorScheme.error, // Use error color for destructive actions
+            onClick = onSignOut // Trigger the provided sign-out function.
         )
     }
 }
 
-// ... (SettingsItem is unchanged) ...
+/**
+ * Reusable row for a single clickable settings item (icon + text).
+ */
 @Composable
 fun SettingsItem(
     icon: ImageVector,
@@ -273,18 +308,22 @@ fun SettingsItem(
     }
 }
 
-
+/*================================== Previews ================================== */
+// Previews for testing the UI in light and dark modes.
 @Preview(showBackground = true, name = "Light Mode")
 @Composable
 fun ProfileScreenPreview() {
     MAPUTSTheme(darkTheme = false) {
         Surface(color = MaterialTheme.colorScheme.background) {
-            // UPDATED: Provide an empty lambda for the preview
+            // Provide empty lambdas for actions in the preview.
             ProfileScreen(
                 email = "benarief29@gmail.com",
                 isDarkMode = false,
                 onDarkModeChange = {},
-                onSignOut = {}
+                onSignOut = {},
+                onNavigateToSettings = {},
+                onNavigateToAbout = {}
+
             )
         }
     }
@@ -295,13 +334,33 @@ fun ProfileScreenPreview() {
 fun ProfileScreenPreviewDark() {
     MAPUTSTheme(darkTheme = true) {
         Surface(color = MaterialTheme.colorScheme.background) {
-            // UPDATED: Provide an empty lambda for the preview
+            // Provide empty lambdas for actions in the preview.
             ProfileScreen(
                 email = "fernando.sunarto@facewell.com",
                 isDarkMode = true,
                 onDarkModeChange = {},
-                onSignOut = {}
+                onSignOut = {},
+                onNavigateToSettings = {},
+                onNavigateToAbout = {}
             )
         }
     }
 }
+
+/*================================== More Explanation ================================== */
+/*
+ * 1. @Composable: Marks a function as a reusable Jetpack Compose UI component.
+ *
+ * 2. remember: Stores a value during initial composition and keeps it across recompositions.
+ *
+ * 3. LazyColumn: Efficiently renders only the items visible on screen, ideal for long lists.
+ *
+ * 4. () -> Unit: A function type for a lambda. It takes no parameters and returns nothing (Unit). Used for event callbacks like onClick.
+ *
+ * * 5. @Preview: Annotation to show a preview of a Composable in the Android Studio IDE without running on a device.
+ *
+ * 6. Modifier: An ordered, immutable collection of elements that decorate or add behavior (e.g., padding, size, click listeners) to Composables.
+
+ *
+ * 7. State Hoisting: A pattern of moving state up to a common ancestor to make a component stateless. The state is passed down, and events are passed up.
+ */
