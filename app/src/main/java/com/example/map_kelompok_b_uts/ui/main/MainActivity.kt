@@ -28,7 +28,9 @@ import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 import com.example.map_kelompok_b_uts.ui.wellness.WellnessNavigationWrapper
 import com.jakewharton.threetenabp.AndroidThreeTen
 
-/*================================== Activity Setup ================================== */
+import com.jakewharton.threetenabp.AndroidThreeTen
+
+/*================================== Activity Definition ================================== */
 /**
  * Main activity that hosts the primary user interface after login.
  */
@@ -36,6 +38,9 @@ class MainMenuActivity : ComponentActivity() {
     private lateinit var authViewModel: AuthViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Allows the app to draw under the status and navigation bars.
+        enableEdgeToEdge()
+        AndroidThreeTen.init(this)
         super.onCreate(savedInstanceState)
         // Make app content draw behind system bars
         enableEdgeToEdge()
@@ -130,6 +135,8 @@ fun MainMenuContent(
                 Screen.Dashboard.route -> {
                     DashboardScreen(
                         email = email,
+                        /*onSignOut = onSignOut*/
+                        // for navigate to Camera
                         onNavigateToCamera = {
                             viewModel.selectRoute(Screen.FaceDetection.route)
                         }
