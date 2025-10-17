@@ -1,0 +1,777 @@
+package com.example.map_kelompok_b_uts.ui.sleep
+
+import android.annotation.SuppressLint
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.map_kelompok_b_uts.data.model.DayOfWeek
+import com.example.map_kelompok_b_uts.data.model.SleepSchedule
+import org.threeten.bp.LocalDate
+import org.threeten.bp.LocalTime
+import org.threeten.bp.format.DateTimeFormatter
+
+/** Full-screen form for adding or editing sleep schedules with time range and recurrence options. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddSleepScheduleScreen(
+    onBackClick: () -> Unit,
+    onScheduleCreated: (SleepSchedule) -> Unit,
+    existingSchedule: SleepSchedule? = null
+) {
+    var isRecurring by remember { mutableStateOf(existingSchedule?.isRecurring ?: true) }
+    var selectedDate by remember { mutableStateOf(existingSchedule?.specificDate ?: LocalDate.now()) }
+    var sleepFromHour by remember { mutableIntStateOf(existingSchedule?.sleepFrom?.hour ?: 22) }
+    var sleepFromMinute by remember { mutableIntStateOf(existingSchedule?.sleepFrom?.minute ?: 0) }
+    var sleepToHour by remember { mutableIntStateOf(existingSchedule?.sleepTo?.hour ?: 6) }
+    var sleepToMinute by remember { mutableIntStateOf(existingSchedule?.sleepTo?.minute ?: 0) }
+    var selectedDays by remember { mutableStateOf(existingSchedule?.recurringDays ?: emptySet()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showSleepFromPicker by remember { mutableStateOf(false) }
+    var showSleepToPicker by remember { mutableStateOf(false) }
+
+    val scrollState = rememberScrollState()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = if (existingSchedule != null) "Edit Sleep Schedule" else "Add Sleep Schedule",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back"
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .verticalScroll(scrollState)
+                .padding(horizontal = 20.dp)
+        ) {
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Schedule Type Toggle
+            ScheduleTypeToggle(
+                isRecurring = isRecurring,
+                onTypeChange = { isRecurring = it }
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Date Selector (only for one-time schedules)
+            AnimatedVisibility(
+                visible = !isRecurring,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                Column {
+                    DateSelector(
+                        selectedDate = selectedDate,
+                        onClick = { showDatePicker = true }
+                    )
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+            }
+
+            // Sleep Time Range
+            Text(
+                text = "Sleep Time",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                TimeField(
+                    label = "Sleep From",
+                    hour = sleepFromHour,
+                    minute = sleepFromMinute,
+                    onClick = { showSleepFromPicker = true },
+                    modifier = Modifier.weight(1f)
+                )
+
+                TimeField(
+                    label = "Sleep To",
+                    hour = sleepToHour,
+                    minute = sleepToMinute,
+                    onClick = { showSleepToPicker = true },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Auto Repeat Days (only for recurring schedules)
+            AnimatedVisibility(
+                visible = isRecurring,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                Column {
+                    Text(
+                        text = "Auto Repeat",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+
+                    DaySelector(
+                        selectedDays = selectedDays,
+                        onDayToggle = { day ->
+                            selectedDays = if (selectedDays.contains(day)) {
+                                selectedDays - day
+                            } else {
+                                selectedDays + day
+                            }
+                        }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            // Create Button
+            Button(
+                onClick = {
+                    val schedule = SleepSchedule(
+                        id = existingSchedule?.id ?: java.util.UUID.randomUUID().toString(),
+                        sleepFrom = LocalTime.of(sleepFromHour, sleepFromMinute),
+                        sleepTo = LocalTime.of(sleepToHour, sleepToMinute),
+                        isEnabled = existingSchedule?.isEnabled ?: true,
+                        isRecurring = isRecurring,
+                        recurringDays = if (isRecurring) selectedDays else emptySet(),
+                        specificDate = if (!isRecurring) selectedDate else null
+                    )
+                    onScheduleCreated(schedule)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                )
+            ) {
+                Text(
+                    text = if (existingSchedule != null) "Update Sleep Schedule" else "Create Sleep Schedule",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+
+    // Date Picker Dialog
+    if (showDatePicker) {
+        DatePickerDialog(
+            selectedDate = selectedDate,
+            onDateSelected = { selectedDate = it },
+            onDismiss = { showDatePicker = false }
+        )
+    }
+
+    // Sleep From Time Picker
+    if (showSleepFromPicker) {
+        TimePickerDialog(
+            title = "Sleep From",
+            initialHour = sleepFromHour,
+            initialMinute = sleepFromMinute,
+            onTimeSelected = { hour, minute ->
+                sleepFromHour = hour
+                sleepFromMinute = minute
+            },
+            onDismiss = { showSleepFromPicker = false }
+        )
+    }
+
+    // Sleep To Time Picker
+    if (showSleepToPicker) {
+        TimePickerDialog(
+            title = "Sleep To",
+            initialHour = sleepToHour,
+            initialMinute = sleepToMinute,
+            onTimeSelected = { hour, minute ->
+                sleepToHour = hour
+                sleepToMinute = minute
+            },
+            onDismiss = { showSleepToPicker = false }
+        )
+    }
+}
+
+/** Toggle between recurring and one-time schedule types. */
+@Composable
+private fun ScheduleTypeToggle(
+    isRecurring: Boolean,
+    onTypeChange: (Boolean) -> Unit
+) {
+    Column {
+        Text(
+            text = "Schedule Type",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            ToggleButton(
+                text = "Recurring",
+                icon = Icons.Default.Repeat,
+                isSelected = isRecurring,
+                onClick = { onTypeChange(true) },
+                modifier = Modifier.weight(1f)
+            )
+
+            ToggleButton(
+                text = "One-time",
+                icon = Icons.Default.CalendarToday,
+                isSelected = !isRecurring,
+                onClick = { onTypeChange(false) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+/** Individual toggle button for schedule type selection. */
+@Composable
+private fun ToggleButton(
+    text: String,
+    icon: ImageVector,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxHeight()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp)
+            )
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Text(
+                text = text,
+                fontSize = 14.sp,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            )
+        }
+    }
+}
+
+/** Date selector field showing selected date. */
+@Composable
+private fun DateSelector(
+    selectedDate: LocalDate,
+    onClick: () -> Unit
+) {
+    Column {
+        Text(
+            text = "Sleep Date",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .clickable(onClick = onClick),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 2.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CalendarToday,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Text(
+                        text = formatDate(selectedDate),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                )
+            }
+        }
+    }
+}
+
+/** Time input field displaying selected time. */
+@Composable
+private fun TimeField(
+    label: String,
+    hour: Int,
+    minute: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .clickable(onClick = onClick),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 2.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Schedule,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Text(
+                        text = formatTimeDisplay(hour, minute),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Text(
+                    text = if (hour >= 12) "PM" else "AM",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
+/** Grid of day selection buttons for recurring schedules. */
+@Composable
+private fun DaySelector(
+    selectedDays: Set<Int>,
+    onDayToggle: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            DayButton(
+                day = DayOfWeek.MONDAY,
+                isSelected = selectedDays.contains(1),
+                onToggle = { onDayToggle(1) },
+                modifier = Modifier.weight(1f)
+            )
+            DayButton(
+                day = DayOfWeek.TUESDAY,
+                isSelected = selectedDays.contains(2),
+                onToggle = { onDayToggle(2) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            DayButton(
+                day = DayOfWeek.WEDNESDAY,
+                isSelected = selectedDays.contains(3),
+                onToggle = { onDayToggle(3) },
+                modifier = Modifier.weight(1f)
+            )
+            DayButton(
+                day = DayOfWeek.THURSDAY,
+                isSelected = selectedDays.contains(4),
+                onToggle = { onDayToggle(4) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            DayButton(
+                day = DayOfWeek.FRIDAY,
+                isSelected = selectedDays.contains(5),
+                onToggle = { onDayToggle(5) },
+                modifier = Modifier.weight(1f)
+            )
+            DayButton(
+                day = DayOfWeek.SATURDAY,
+                isSelected = selectedDays.contains(6),
+                onToggle = { onDayToggle(6) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        DayButton(
+            day = DayOfWeek.SUNDAY,
+            isSelected = selectedDays.contains(7),
+            onToggle = { onDayToggle(7) },
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+/** Individual day selection button. */
+@Composable
+private fun DayButton(
+    day: DayOfWeek,
+    isSelected: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .height(56.dp)
+            .clickable(onClick = onToggle),
+        shape = RoundedCornerShape(14.dp),
+        // If selected, fill with primary color. If not, make it transparent.
+        color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        // If not selected, show an outline border.
+        border = if (!isSelected) {
+            BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outline
+            )
+        } else null,
+        // Add a slight shadow only when selected.
+        shadowElevation = if (isSelected) 4.dp else 0.dp
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = day.fullName,
+                fontSize = 15.sp,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                // Change text color for better contrast based on selection.
+                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+/** Date picker dialog with simple date selection. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DatePickerDialog(
+    selectedDate: LocalDate,
+    onDateSelected: (LocalDate) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = selectedDate.atStartOfDay(
+            org.threeten.bp.ZoneId.systemDefault()
+        ).toInstant().toEpochMilli()
+    )
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        val instant = org.threeten.bp.Instant.ofEpochMilli(millis)
+                        val date = org.threeten.bp.LocalDateTime.ofInstant(
+                            instant,
+                            org.threeten.bp.ZoneId.systemDefault()
+                        ).toLocalDate()
+                        onDateSelected(date)
+                    }
+                    onDismiss()
+                }
+            ) {
+                Text("OK")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    ) {
+        DatePicker(state = datePickerState)
+    }
+}
+
+/** Time picker dialog with wheel-style time selection. */
+@Composable
+private fun TimePickerDialog(
+    title: String,
+    initialHour: Int,
+    initialMinute: Int,
+    onTimeSelected: (Int, Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedHour by remember { mutableIntStateOf(initialHour) }
+    var selectedMinute by remember { mutableIntStateOf(initialMinute) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = title,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Set your time",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(bottom = 24.dp)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TimePickerWheel(
+                        value = selectedHour,
+                        range = 0..23,
+                        onValueChange = { selectedHour = it },
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Text(
+                        text = ":",
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    )
+
+                    TimePickerWheel(
+                        value = selectedMinute,
+                        range = 0..59,
+                        onValueChange = { selectedMinute = it },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = formatTimeDisplay(selectedHour, selectedMinute),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onTimeSelected(selectedHour, selectedMinute)
+                    onDismiss()
+                }
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+/** Custom time picker wheel for hour/minute selection. */
+@Composable
+private fun TimePickerWheel(
+    value: Int,
+    range: IntRange,
+    onValueChange: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        IconButton(
+            onClick = {
+                val newValue = if (value - 1 < range.first) range.last else value - 1
+                onValueChange(newValue)
+            }
+        ) {
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowUp,
+                contentDescription = "Increase",
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        Surface(
+            modifier = Modifier
+                .width(80.dp)
+                .height(60.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = value.toString().padStart(2, '0'),
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        IconButton(
+            onClick = {
+                val newValue = if (value + 1 > range.last) range.first else value + 1
+                onValueChange(newValue)
+            }
+        ) {
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowDown,
+                contentDescription = "Decrease",
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+/** Formats date to readable string. */
+private fun formatDate(date: LocalDate): String {
+    val formatter = DateTimeFormatter.ofPattern("MMMM dd, yyyy")
+    return date.format(formatter)
+}
+
+/** Formats time to 12-hour display format. */
+@SuppressLint("DefaultLocale")
+private fun formatTimeDisplay(hour: Int, minute: Int): String {
+    val displayHour = if (hour == 0) 12 else if (hour > 12) hour - 12 else hour
+    return String.format("%02d:%02d", displayHour, minute)
+}
+
+/*================================== More Explanation ================================== */
+/*
+ * 1. AnimatedVisibility: A composable that animates its content's appearance and disappearance.
+ *
+ * 2. rememberDatePickerState: A state object for the Material3 DatePicker, holding the selected date.
+ *
+ * 3. LocalDate / LocalTime: Classes from the ThreeTenABP library for handling dates and times without time-zone information.
+ *
+ * 4. Modifier.weight(1f): Assigns equal available space to composables within a Row or Column.
+ *
+ * 5. Set<Int>: A collection that holds unique items. Used here for selected days to avoid duplicates.
+ */
