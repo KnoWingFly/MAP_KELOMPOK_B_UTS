@@ -23,11 +23,8 @@ import com.example.map_kelompok_b_uts.ui.auth.AuthViewModelFactory
 import com.example.map_kelompok_b_uts.ui.main.components.BottomNavigationBar
 import com.example.map_kelompok_b_uts.ui.navigation.Screen
 import com.example.map_kelompok_b_uts.ui.profile.ProfileScreen
-import com.example.map_kelompok_b_uts.ui.setting.SettingsScreen
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 import com.example.map_kelompok_b_uts.ui.wellness.WellnessNavigationWrapper
-import com.jakewharton.threetenabp.AndroidThreeTen
-
 import com.jakewharton.threetenabp.AndroidThreeTen
 
 /*================================== Activity Definition ================================== */
@@ -152,9 +149,6 @@ fun MainMenuContent(
                             isCameraActive = isActive
                         }
                     )
-                }
-                Screen.Settings.route -> {
-                    SettingsScreen()
                 }
                 Screen.More.route -> {
                     WellnessNavigationWrapper(
