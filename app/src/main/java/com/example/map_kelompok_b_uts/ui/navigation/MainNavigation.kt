@@ -1,54 +1,48 @@
 package com.example.map_kelompok_b_uts.ui.navigation
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
  * Sealed class representing navigation destinations in the app.
- * Each destination has a route, title, and icon.
  */
 sealed class Screen(
     val route: String,
     val title: String,
     val icon: ImageVector
 ) {
-    /**
-     * Dashboard/Home screen - Shows health statistics and overview
-     */
     data object Dashboard : Screen(
         route = "dashboard",
         title = "Home",
         icon = Icons.Default.Home
     )
 
-    /**
-     * Profile screen - User profile and personal information
-     */
     data object Profile : Screen(
         route = "profile",
         title = "Profile",
         icon = Icons.Default.Person
     )
 
-    /**
-     * FaceDetection screen - For the F##K ML
-     */
     data object FaceDetection : Screen(
-        route = "FaceDetection",
+        route = "face_detection",
         title = "AI Detection",
         icon = Icons.Default.CameraAlt
     )
 
-    /**
-     * More screen - Additional features and options
-     */
-    data object More : Screen(
-        route = "more",
+    data object Wellness : Screen(
+        route = "wellness",
         title = "Wellness",
         icon = Icons.Outlined.Spa
     )
+
+    data object Settings : Screen("settings", "Settings", Icons.Default.Settings)
+    data object About : Screen("about", "About", Icons.Default.Info)
 }
 
 /**
@@ -57,6 +51,6 @@ sealed class Screen(
 val bottomNavItems = listOf(
     Screen.Dashboard,
     Screen.FaceDetection,
-    Screen.More,
+    Screen.Wellness,
     Screen.Profile
 )
