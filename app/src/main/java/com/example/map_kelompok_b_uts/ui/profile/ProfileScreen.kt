@@ -1,309 +1,366 @@
 package com.example.map_kelompok_b_uts.ui.profile
 
-import android.widget.ToggleButton
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Divider
-import androidx.compose.material3.Switch
-import androidx.compose.runtime.MutableState
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import com.example.map_kelompok_b_uts.R
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.stylusHoverIcon
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.runtime.remember
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Nightlight
-import androidx.compose.material.icons.filled.Output
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.text.style.TextAlign
+import com.example.map_kelompok_b_uts.R
+import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 
+/*================================== Profile Screen UI ================================== */
+/**
+ * Main UI for the Profile Screen.
+ */
+@Composable
+fun ProfileScreen(
+    email: String?,
+    isDarkMode: Boolean,
+    onDarkModeChange: (Boolean) -> Unit,
+    onSignOut: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+    onNavigateToAbout: () -> Unit
+) {
+    val username = remember(email) {
+        email?.substringBefore("@") ?: "User"
+    }
+    val userInitials = remember(email) {
+        email?.substringBefore("@")?.take(3)?.uppercase() ?: "U.N"
+    }
+
+    // LazyColumn makes the screen scrollable and is efficient for long lists.
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // --- Screen Title ---
+        item {
+            Text(
+                text = "Profile",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 48.dp, bottom = 8.dp)
+            )
+        }
+
+        // --- Profile Header ---
+        item {
+            ProfileHeader(
+                name = username,
+                email = email ?: "No email provided",
+                userInitials = userInitials
+            )
+        }
+
+        // --- Settings Section ---
+        item {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                DarkModeToggle(
+                    isDarkMode = isDarkMode,
+                    onDarkModeChange = onDarkModeChange
+                )
+                SettingsActionsCard(
+                    onSettingsClick = onNavigateToSettings,
+                    onAboutClick = onNavigateToAbout
+                )
+                // Pass the sign-out action down to the logout card.
+                LogoutCard(onSignOut = onSignOut)
+            }
+        }
+    }
+}
+
+/*================================== UI Components ================================== */
+/**
+ * Displays the profile header with an overlapping user card effect.
+ */
+@Composable
+fun ProfileHeader(name: String, email: String, userInitials: String) {
+    Box(
+        contentAlignment = Alignment.TopCenter,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        // Background image
+        Image(
+            painter = painterResource(id = R.drawable.profile_land),
+            contentDescription = "Profile background illustration",
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(280.dp)
+                // Padding at the bottom of the IMAGE creates space for the card.
+                .padding(bottom = 56.dp),
+            contentScale = ContentScale.Crop
+        )
+
+        // User info card, sits on top of the image
+        UserInfoCard(
+            name = name,
+            email = email,
+            userInitials = userInitials,
+            modifier = Modifier
+                // Align to the bottom of the Box, into the padded area.
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp)
+        )
+    }
+}
 
 /**
- * Profile screen placeholder showing only the title text in the center.
+ * Card showing user avatar (initials), name, and email.
  */
-
 @Composable
-fun getIconColor(isDarkMode: Boolean): Color{
-    return if (isDarkMode){
-        Color(0xFF5FD4A8)
-    } else{
-        Color(0xFF4CAF93)
-    }
-}
-
-@Composable
-fun ProfileScreen() {
-    val darkModeEnabled = remember{ mutableStateOf(false) }
-    val iconColor = getIconColor(darkModeEnabled.value)
-
-    Column(modifier = Modifier
-        .fillMaxSize()
-        .padding(top = 16.dp)
+fun UserInfoCard(name: String, email: String, userInitials: String, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        )
     ) {
-        Column(modifier = Modifier
-            .padding(top = 35.dp)
-            .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = "Profile",
-                textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp)
-        }
-        // Gambar untuk mendeskripsikan page profile
-        Box(modifier = Modifier
-            .fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ){
-            Image(
-                painter = painterResource(id = R.drawable.profile_land),
-                contentDescription = "Profile Picture",
-                modifier = Modifier
-                    .size(350.dp)
-                    .clip(CircleShape)
-                    .offset(y = (-40).dp),
-
-                )
-        }
-
-
-        // Card untuk menampung identitas dari si user (nama, profil picture, dan email)
-        Card(modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .offset(y = (-35).dp)
-            .border(
-                width = 1.dp,
-                color = Color.Black,
-                shape = RoundedCornerShape(16.dp)
-            ),
-            shape = RoundedCornerShape(16.dp),
-            elevation = CardDefaults.cardElevation(6.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            )
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(modifier = Modifier.padding(16.dp, )
+            // User avatar made from their initials
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.profile_pic),
-                    contentDescription = "Profile Picture",
-                    modifier = Modifier
-                        .size(80.dp)
-                        .clip(CircleShape),
-                    contentScale = ContentScale.Crop
+                Text(
+                    text = userInitials,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold
                 )
-                Column(modifier = Modifier.padding(start = 15.dp, top = 6.dp)) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = "Ben Arief", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(text = "benarief29@gmail.com", style = MaterialTheme.typography.bodyMedium)
-                }
-
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = email,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
-
-       Column(modifier = Modifier
-           .fillMaxWidth()
-           .padding(5.dp)
-           .padding(top = 2.dp)
-           .offset(y = (-35).dp)
-       ) {
-
-               Card(modifier = Modifier
-                   .padding(2.dp)
-                   .fillMaxWidth()
-                   .padding(top = 7.dp),
-                   colors = CardDefaults.cardColors(
-                       containerColor = Color.Transparent
-                   ),
-
-
-               ) {
-                   Row(modifier = Modifier.padding(13.dp)) {
-                       Icon(
-                           imageVector = Icons.Default.Nightlight,
-                           contentDescription = "Notifications",
-                           tint = MaterialTheme.colorScheme.onBackground,
-                           modifier = Modifier
-                               .size(28.dp)
-                               .offset(y = 10.dp, x = 3.dp)
-                               .rotate(-25f)
-                       )
-                       Text(
-                           text = "Dark Mode", modifier = Modifier
-                               .padding(5.dp, top = 13.dp)
-                               .padding(start = 4.dp),
-                           style = MaterialTheme.typography.bodyLarge,
-                           fontSize = 20.sp,
-                           fontWeight = FontWeight.Bold
-                       )
-                       Switch(
-                           modifier = Modifier.padding(start = 140.dp),
-                           checked = darkModeEnabled.value,
-                           onCheckedChange = { darkModeEnabled.value = it },
-                           colors = SwitchDefaults.colors(
-                               checkedThumbColor = Color.White,
-                               checkedTrackColor = Color.Green,
-                               uncheckedThumbColor = Color.Gray,
-                               uncheckedTrackColor = Color.White
-                        )
-                       )
-
-                   }
-               }
-
-
-           Card(modifier = Modifier
-               .padding(10.dp)
-               .fillMaxWidth()
-               .shadow(
-                   elevation = 12.dp,
-                   shape = RoundedCornerShape(16.dp),
-                   ambientColor = Color.Black.copy(alpha = 0.15f),
-                   spotColor = Color.Black.copy(alpha = 0.75f)
-               ),
-               shape = RoundedCornerShape(16.dp),
-               colors = CardDefaults.cardColors(
-                   containerColor = MaterialTheme.colorScheme.surface
-               )
-           ){
-               Row(modifier = Modifier.padding(13.dp)){
-                   Icon(
-                       imageVector = Icons.Default.Settings,
-                       contentDescription = "Notifications",
-                       tint = iconColor,
-                       modifier = Modifier
-                           .size(28.dp)
-                           .offset(y = 3.dp, x = 4.dp)
-                   )
-                   Text(text = "Settings",
-                       modifier = Modifier.padding( 5.dp)
-                           .padding(start = 4.dp),
-                       fontSize = 19.sp)
-               }
-
-           }
-            Card(modifier = Modifier
-                .padding(10.dp)
-                .fillMaxWidth()
-                .shadow(
-                    elevation = 12.dp,
-                    shape = RoundedCornerShape(16.dp),
-                    ambientColor = Color.Black.copy(alpha = 0.15f),
-                    spotColor = Color.Black.copy(alpha = 0.75f)
-                ),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            ){
-                Row(modifier = Modifier.padding(13.dp)){
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = "Notifications",
-                        tint = iconColor,
-                        modifier = Modifier
-                            .size(28.dp)
-                            .offset(y = 3.dp, x = 4.dp)
-
-                    )
-                    Text(text = "About App",
-                        modifier = Modifier.padding( 5.dp)
-                            .padding(start = 4.dp),
-                        fontSize = 19.sp)
-                }
-
-            }
-           Card(modifier = Modifier
-               .fillMaxWidth()
-               .padding(10.dp)
-               .shadow(
-                   elevation = 12.dp,
-                   shape = RoundedCornerShape(16.dp),
-                   ambientColor = Color.Black.copy(alpha = 0.15f),
-                   spotColor = Color.Black.copy(alpha = 0.75f)
-               ),
-               shape = RoundedCornerShape(16.dp),
-               colors = CardDefaults.cardColors(
-                   containerColor = MaterialTheme.colorScheme.surface
-               )
-
-           )
-
-           {
-               Row(modifier = Modifier.padding(13.dp)){
-                   Icon(
-                       imageVector = Icons.Default.Output,
-                       contentDescription = "Notifications",
-                       tint = iconColor,
-                       modifier = Modifier
-                           .size(28.dp)
-                           .offset(y = 3.dp, x = 4.dp)
-                   )
-                   Text(text = "Log Out", modifier = Modifier
-                       .padding( 5.dp)
-                       .padding(start = 4.dp),
-                       color = MaterialTheme.colorScheme.error
-                   )
-               }
-           }
-       }
     }
 }
 
-@Preview(showBackground = true)
+/**
+ * A simple row with a toggle switch for dark mode.
+ */
+@Composable
+fun DarkModeToggle(
+    isDarkMode: Boolean,
+    onDarkModeChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp, horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Default.Nightlight,
+            contentDescription = "Dark Mode",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .size(24.dp)
+                .rotate(-25f) // Slight rotation for style
+        )
+        Text(
+            text = "Dark Mode",
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .weight(1f) // Fills remaining horizontal space
+                .padding(start = 16.dp)
+        )
+        Switch(
+            checked = isDarkMode,
+            onCheckedChange = onDarkModeChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.primary,
+                checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
+        )
+    }
+}
+
+/**
+ * Groups general settings actions like "Settings" and "About App".
+ */
+@Composable
+fun SettingsActionsCard(
+    modifier: Modifier = Modifier,
+    onSettingsClick: () -> Unit,
+    onAboutClick: () -> Unit
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column {
+            SettingsItem(
+                icon = Icons.Default.Settings,
+                text = "Settings",
+                onClick = onSettingsClick
+            )
+            // Visual separator between items
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                thickness = DividerDefaults.Thickness,
+                color = DividerDefaults.color
+            )
+            SettingsItem(
+                icon = Icons.Default.Info,
+                text = "About App",
+                onClick = onAboutClick
+            )
+        }
+    }
+}
+
+/**
+ * A separate card for the "Log Out" action.
+ */
+@Composable
+fun LogoutCard(
+    modifier: Modifier = Modifier,
+    onSignOut: () -> Unit
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        SettingsItem(
+            icon = Icons.AutoMirrored.Filled.Logout,
+            text = "Log Out",
+            tint = MaterialTheme.colorScheme.error, // Use error color for destructive actions
+            onClick = onSignOut // Trigger the provided sign-out function.
+        )
+    }
+}
+
+/**
+ * Reusable row for a single clickable settings item (icon + text).
+ */
+@Composable
+fun SettingsItem(
+    icon: ImageVector,
+    text: String,
+    tint: androidx.compose.ui.graphics.Color = LocalContentColor.current,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = text,
+            tint = tint
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = tint,
+            fontSize = 17.sp,
+        )
+    }
+}
+
+/*================================== Previews ================================== */
+// Previews for testing the UI in light and dark modes.
+@Preview(showBackground = true, name = "Light Mode")
 @Composable
 fun ProfileScreenPreview() {
-    MAPUTSTheme (darkTheme = false) {
+    MAPUTSTheme(darkTheme = false) {
         Surface(color = MaterialTheme.colorScheme.background) {
-            ProfileScreen()
+            // Provide empty lambdas for actions in the preview.
+            ProfileScreen(
+                email = "benarief29@gmail.com",
+                isDarkMode = false,
+                onDarkModeChange = {},
+                onSignOut = {},
+                onNavigateToSettings = {},
+                onNavigateToAbout = {}
+
+            )
         }
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, name = "Dark Mode")
 @Composable
 fun ProfileScreenPreviewDark() {
-    MAPUTSTheme (darkTheme = true) {
+    MAPUTSTheme(darkTheme = true) {
         Surface(color = MaterialTheme.colorScheme.background) {
-            ProfileScreen()
+            // Provide empty lambdas for actions in the preview.
+            ProfileScreen(
+                email = "fernando.sunarto@facewell.com",
+                isDarkMode = true,
+                onDarkModeChange = {},
+                onSignOut = {},
+                onNavigateToSettings = {},
+                onNavigateToAbout = {}
+            )
         }
     }
 }
 
+/*================================== More Explanation ================================== */
+/*
+ * 1. @Composable: Marks a function as a reusable Jetpack Compose UI component.
+ *
+ * 2. remember: Stores a value during initial composition and keeps it across recompositions.
+ *
+ * 3. LazyColumn: Efficiently renders only the items visible on screen, ideal for long lists.
+ *
+ * 4. () -> Unit: A function type for a lambda. It takes no parameters and returns nothing (Unit). Used for event callbacks like onClick.
+ *
+ * * 5. @Preview: Annotation to show a preview of a Composable in the Android Studio IDE without running on a device.
+ *
+ * 6. Modifier: An ordered, immutable collection of elements that decorate or add behavior (e.g., padding, size, click listeners) to Composables.
 
-
+ *
+ * 7. State Hoisting: A pattern of moving state up to a common ancestor to make a component stateless. The state is passed down, and events are passed up.
+ */
