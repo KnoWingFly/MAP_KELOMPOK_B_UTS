@@ -56,9 +56,21 @@ import androidx.compose.ui.text.style.TextAlign
 /**
  * Profile screen placeholder showing only the title text in the center.
  */
+
+@Composable
+fun getIconColor(isDarkMode: Boolean): Color{
+    return if (isDarkMode){
+        Color(0xFF5FD4A8)
+    } else{
+        Color(0xFF4CAF93)
+    }
+}
+
 @Composable
 fun ProfileScreen() {
     val darkModeEnabled = remember{ mutableStateOf(false) }
+    val iconColor = getIconColor(darkModeEnabled.value)
+
     Column(modifier = Modifier
         .fillMaxSize()
         .padding(top = 16.dp)
@@ -102,7 +114,7 @@ fun ProfileScreen() {
             shape = RoundedCornerShape(16.dp),
             elevation = CardDefaults.cardElevation(6.dp),
             colors = CardDefaults.cardColors(
-                containerColor = Color.White
+                containerColor = MaterialTheme.colorScheme.surface
             )
         ) {
             Row(modifier = Modifier.padding(16.dp, )
@@ -115,7 +127,7 @@ fun ProfileScreen() {
                         .clip(CircleShape),
                     contentScale = ContentScale.Crop
                 )
-                Column(modifier = Modifier.padding(start = 10.dp, top = 5.dp)) {
+                Column(modifier = Modifier.padding(start = 15.dp, top = 6.dp)) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(text = "Ben Arief", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(text = "benarief29@gmail.com", style = MaterialTheme.typography.bodyMedium)
@@ -193,7 +205,7 @@ fun ProfileScreen() {
                    Icon(
                        imageVector = Icons.Default.Settings,
                        contentDescription = "Notifications",
-                       tint = Color(0xFF4CAF93),
+                       tint = iconColor,
                        modifier = Modifier
                            .size(28.dp)
                            .offset(y = 3.dp, x = 4.dp)
@@ -223,7 +235,7 @@ fun ProfileScreen() {
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = "Notifications",
-                        tint = Color(0xFF4CAF93),
+                        tint = iconColor,
                         modifier = Modifier
                             .size(28.dp)
                             .offset(y = 3.dp, x = 4.dp)
@@ -257,7 +269,7 @@ fun ProfileScreen() {
                    Icon(
                        imageVector = Icons.Default.Output,
                        contentDescription = "Notifications",
-                       tint = Color(0xFF4CAF93),
+                       tint = iconColor,
                        modifier = Modifier
                            .size(28.dp)
                            .offset(y = 3.dp, x = 4.dp)
