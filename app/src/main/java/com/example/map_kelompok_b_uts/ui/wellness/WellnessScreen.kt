@@ -33,7 +33,6 @@ fun WellnessScreen(
     onGoalClick: (WellnessGoal) -> Unit = {},
     viewModel: WellnessViewModel = viewModel()
 ) {
-    // Observe state from the ViewModel
     val wellnessGoals by viewModel.wellnessGoals.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
@@ -50,7 +49,6 @@ fun WellnessScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Show a loading spinner or the list of goals
             if (isLoading) {
                 LoadingContent()
             } else {

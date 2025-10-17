@@ -15,41 +15,40 @@ import kotlinx.coroutines.launch
 /*================================== Wellness ViewModel ================================== */
 
 /**
- * Manages state and logic for the wellness goals screen.
- * Connects to DataStore to fetch and update wellness data.
+ * Manages UI state for the main wellness dashboard screen.
+ * Fetches and updates wellness goal data from DataStore.
  */
 class WellnessViewModel(application: Application) : AndroidViewModel(application) {
 
-    // Handles reading/writing to our local DataStore
+    // Handles data persistence using Jetpack DataStore
     private val dataStore = WellnessDataStore(application)
 
-    // Internal state for wellness goals, mutable only within the ViewModel
+    // Private, mutable list of goals for internal updates
     private val _wellnessGoals = MutableStateFlow<List<WellnessGoal>>(emptyList())
-    /** Exposes the list of wellness goals to the UI. */
+    // Public, read-only version for the UI to observe
     val wellnessGoals: StateFlow<List<WellnessGoal>> = _wellnessGoals.asStateFlow()
 
-    // Internal loading state
     private val _isLoading = MutableStateFlow(true)
-    /** Exposes loading state to the UI. */
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    // Load initial data when the ViewModel is created
     init {
-        // Load initial data when ViewModel is created
         loadWellnessGoals()
     }
 
-    /*
-     * Fetches all goal data from DataStore.
+    /**
+     * Loads all wellness goals by combining multiple flows from DataStore.
      */
     private fun loadWellnessGoals() {
         viewModelScope.launch {
             _isLoading.value = true
 
             /*
-             * Nested `combine` calls. This structure ensures we wait for all data to be fetched before updating the final UI state.
+             * This uses a nested 'combine' structure.
+             * Each 'combine' block gathers all the necessary flows (current, target, lastUpdated)
+             * for a single WellnessGoal.
+             * We nest them to ensure all goals are created before updating the final _wellnessGoals list.
              */
-
-            // 1. Sleep Goal
             combine(
                 dataStore.getCurrentValue("sleep", 0f),
                 dataStore.getTargetValue("sleep", 8f),
@@ -67,7 +66,6 @@ class WellnessViewModel(application: Application) : AndroidViewModel(application
                 )
             }.collect { sleepGoal ->
 
-                // 2. Hydration Goal
                 combine(
                     dataStore.getCurrentValue("hydration", 0f),
                     dataStore.getTargetValue("hydration", 8f),
@@ -76,7 +74,7 @@ class WellnessViewModel(application: Application) : AndroidViewModel(application
                     WellnessGoal(
                         id = "hydration",
                         title = "Hydration Level",
-                        description = "Get to know your hydration more deeply",
+                        description = "Stay hydrated throughout the day",
                         iconType = WellnessIconType.HYDRATION,
                         currentValue = current,
                         targetValue = target,
@@ -85,7 +83,6 @@ class WellnessViewModel(application: Application) : AndroidViewModel(application
                     )
                 }.collect { hydrationGoal ->
 
-                    // 3. Energy (Steps) Goal
                     combine(
                         dataStore.getCurrentValue("energy", 0f),
                         dataStore.getTargetValue("energy", 10000f),
@@ -103,7 +100,6 @@ class WellnessViewModel(application: Application) : AndroidViewModel(application
                         )
                     }.collect { energyGoal ->
 
-                        // 4. Health Reminder Goal
                         combine(
                             dataStore.getCurrentValue("health", 0f),
                             dataStore.getTargetValue("health", 3f),
@@ -121,7 +117,7 @@ class WellnessViewModel(application: Application) : AndroidViewModel(application
                             )
                         }.collect { healthGoal ->
 
-                            // Finally, update the UI state with the complete list
+                            // Once all goals are collected, update the final list
                             _wellnessGoals.value = listOf(
                                 sleepGoal,
                                 hydrationGoal,
@@ -136,39 +132,41 @@ class WellnessViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Saves a new current value for a goal to DataStore. */
+    /**
+     * Saves the new current value for a specific goal to DataStore.
+     *//*
     fun updateCurrentValue(goalId: String, newValue: Float) {
         viewModelScope.launch {
             dataStore.saveCurrentValue(goalId, newValue)
         }
     }
 
-    /** Saves a new target value for a goal to DataStore. */
+    *//**
+     * Saves the new target value for a specific goal to DataStore.
+     *//*
     fun updateTargetValue(goalId: String, newTarget: Float) {
         viewModelScope.launch {
             dataStore.saveTargetValue(goalId, newTarget)
         }
     }
 
-    /** Re-fetches all goal data, useful for pull-to-refresh. */
+    *//**
+     * Manually triggers a reload of all wellness goal data.
+     *//*
     fun refreshGoals() {
         loadWellnessGoals()
-    }
+    }*/
 }
 
 /*================================== More Explanation ================================== */
 /*
- * 1. AndroidViewModel: A ViewModel that includes the Application context. Useful for singletons like databases or DataStore.
+ * 1. AndroidViewModel: A ViewModel that includes the Application context, useful for context-dependent singletons like DataStore.
  *
- * 2. viewModelScope: A coroutine scope tied to the ViewModel's lifecycle. Automatically cancels jobs when ViewModel is cleared.
+ * 2. viewModelScope: A coroutine scope tied to the ViewModel's lifecycle. It automatically cancels jobs when the ViewModel is destroyed.
  *
- * 3. MutableStateFlow: A state-holder observable flow that emits updates to its collectors. The private, mutable version.
+ * 3. MutableStateFlow: An observable state-holder flow that emits the current and subsequent state updates to its collectors.
  *
- * 4. StateFlow: A read-only version of MutableStateFlow. Used to expose state to the UI safely.
+ * 4. combine: A flow operator that combines multiple flows into a single flow. It emits a new value whenever any of the source flows emit.
  *
- * 5. asStateFlow(): Converts a MutableStateFlow into a read-only StateFlow.
- *
- * 6. combine: A flow operator that merges multiple flows into one. Emits a new value whenever any of the source flows emit.
- *
- * 7. launch: A coroutine builder. It starts a new coroutine without blocking the current thread.
+ * 5. collect: A terminal operator that starts listening for values emitted by a flow.
  */

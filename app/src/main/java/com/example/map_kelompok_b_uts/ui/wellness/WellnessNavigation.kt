@@ -13,35 +13,37 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.map_kelompok_b_uts.ui.sleep.*
+import com.example.map_kelompok_b_uts.ui.hydration.HydrationDetailScreen
 
 /*================================== Navigation Routes ================================== */
+
 /**
- * Defines all navigation routes for the Wellness feature.
+ * Defines all possible navigation destinations within the wellness feature.
+ * Using a sealed class ensures type safety and prevents typos in route strings.
  */
 sealed class WellnessRoute(val route: String) {
     object WellnessMain : WellnessRoute("wellness_main")
     object SleepQuality : WellnessRoute("sleep_quality")
     object SleepSchedule : WellnessRoute("sleep_schedule")
     object AddSleepSchedule : WellnessRoute("add_sleep_schedule")
+    object HydrationDetail : WellnessRoute("hydration_detail")
 
-    /*
-     * Route for the active sleep session.
-     * Needs a scheduleId to know which schedule is running.
-     */
+    // Route with a dynamic argument for scheduleId
     object SleepSession : WellnessRoute("sleep_session/{scheduleId}") {
         fun createRoute(scheduleId: String) = "sleep_session/$scheduleId"
     }
 
-    // Route to show results after a sleep session ends.
+    // Route with a dynamic argument for sleep duration
     object SleepResults : WellnessRoute("sleep_results/{durationMinutes}") {
         fun createRoute(durationMinutes: Long) = "sleep_results/$durationMinutes"
     }
 }
 
-
 /*================================== Navigation Host ================================== */
+
 /**
- * Sets up the navigation graph for all Wellness screens.
+ * Sets up the navigation graph for the wellness section.
+ * It defines which screen composable corresponds to each route.
  */
 @Composable
 fun WellnessNavHost(
@@ -51,14 +53,12 @@ fun WellnessNavHost(
 ) {
     val sleepViewModel: SleepViewModel = viewModel()
 
-    // Listen to route changes to know when we are in a sleep session.
+    // Observe the current navigation back stack to know which screen is visible
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    /*
-     * This effect runs whenever the currentRoute changes.
-     * It tells the parent composable if the sleep session screen is active.
-     */
+    // This effect runs whenever the currentRoute changes.
+    // It notifies the parent if the user is currently in a sleep session.
     LaunchedEffect(currentRoute) {
         val isSleepSessionActive = currentRoute?.startsWith("sleep_session/") == true
         onNavigateToSleepSession(isSleepSessionActive)
@@ -68,16 +68,26 @@ fun WellnessNavHost(
         navController = navController,
         startDestination = WellnessRoute.WellnessMain.route
     ) {
+        // Main wellness screen
         composable(WellnessRoute.WellnessMain.route) {
             WellnessScreen(
                 onGoalClick = { goal ->
                     when (goal.id) {
                         "sleep" -> navController.navigate(WellnessRoute.SleepQuality.route)
+                        "hydration" -> navController.navigate(WellnessRoute.HydrationDetail.route)
                     }
                 }
             )
         }
 
+        // Hydration detail screen
+        composable(WellnessRoute.HydrationDetail.route) {
+            HydrationDetailScreen(
+                onBackClick = { navController.popBackStack() } // Standard back navigation
+            )
+        }
+
+        // Sleep quality overview screen
         composable(WellnessRoute.SleepQuality.route) {
             SleepQualityScreen(
                 onBackClick = { navController.popBackStack() },
@@ -88,6 +98,7 @@ fun WellnessNavHost(
             )
         }
 
+        // Sleep schedule list screen
         composable(WellnessRoute.SleepSchedule.route) {
             SleepScheduleScreen(
                 onBackClick = { navController.popBackStack() },
@@ -102,33 +113,35 @@ fun WellnessNavHost(
             )
         }
 
+        // Add new sleep schedule screen
         composable(route = WellnessRoute.AddSleepSchedule.route) {
             AddSleepScheduleScreen(
-                onBackClick = { navController.navigateUp() },
+                onBackClick = { navController.navigateUp() }, // Generic back navigation
                 onScheduleCreated = { schedule ->
                     sleepViewModel.addSchedule(schedule)
-                    navController.navigateUp() // Go back to the previous screen
+                    navController.navigateUp() // Go back after creating
                 }
             )
         }
 
+        // Active sleep session screen
         composable(
             route = WellnessRoute.SleepSession.route,
+            // Defines the type of argument expected in the route
             arguments = listOf(navArgument("scheduleId") { type = NavType.StringType })
         ) { backStackEntry ->
-            // Get scheduleId from navigation arguments
+            // Extract the argument from the route
             val scheduleId = backStackEntry.arguments?.getString("scheduleId") ?: ""
             val sleepStartTime by sleepViewModel.sleepStartTime.collectAsState()
 
-            // Only show the screen if the sleep session has actually started
             sleepStartTime?.let { startTime ->
                 SleepSessionScreen(
                     scheduleId = scheduleId,
                     sleepStartTime = startTime,
                     onWakeUp = { durationMinutes ->
                         sleepViewModel.endSleepSession(durationMinutes)
+                        // Navigate to results and clear back stack up to the schedule screen
                         navController.navigate(WellnessRoute.SleepResults.createRoute(durationMinutes)) {
-                            // Go to results and clear back stack up to schedule screen
                             popUpTo(WellnessRoute.SleepSchedule.route)
                         }
                     }
@@ -136,6 +149,7 @@ fun WellnessNavHost(
             }
         }
 
+        // Sleep results screen shown after a session ends
         composable(
             route = WellnessRoute.SleepResults.route,
             arguments = listOf(navArgument("durationMinutes") { type = NavType.LongType })
@@ -145,10 +159,10 @@ fun WellnessNavHost(
             SleepResultsScreen(
                 sleepDurationMinutes = durationMinutes,
                 onDismiss = {
+                    // Navigate to the main sleep screen, clearing the history
                     navController.navigate(WellnessRoute.SleepQuality.route) {
-                        // Go back to sleep quality and clear history
                         popUpTo(WellnessRoute.SleepQuality.route) {
-                            inclusive = false
+                            inclusive = false // Don't remove the destination itself
                         }
                     }
                 }
@@ -157,10 +171,9 @@ fun WellnessNavHost(
     }
 }
 
-
-/*================================== Navigation Wrapper ================================== */
 /**
- * Wraps WellnessNavHost to create and manage its NavController.
+ * A wrapper composable that creates and remembers the NavController.
+ * This isolates the navigation logic from the parent composable.
  */
 @Composable
 fun WellnessNavigationWrapper(
@@ -178,27 +191,19 @@ fun WellnessNavigationWrapper(
 
 /*================================== More Explanation ================================== */
 /*
- * * 1. sealed class: A class with a restricted set of subclasses, useful for representing states or routes.
+ * 1. sealed class: A class that restricts inheritance, useful for defining a fixed set of types like navigation routes.
  *
- * * 2. @Composable: Marks a Kotlin function as a Jetpack Compose UI component.
+ * 2. NavHostController: The central API for the Navigation component, used to navigate between composables.
  *
- * * 3. NavHostController: Manages app navigation within a NavHost.
+ * 3. rememberNavController: Creates and remembers a NavHostController, ensuring it survives recompositions.
  *
- * * 4. rememberNavController: Creates and remembers a NavHostController across recompositions.
+ * 4. NavHost: A composable that provides a container for navigation, defining the navigation graph.
  *
+ * 5. composable { ... }: A builder function inside NavHost to define a single navigation destination.
  *
- * 5. viewModel(): A composable function to get a ViewModel instance scoped to a navigation graph or screen.
+ * 6. LaunchedEffect: A composable that runs a suspend function (coroutine) when its key(s) change, tied to the composable's lifecycle.
  *
- * * 6. currentBackStackEntryAsState: Observes the navigation back stack as a State, triggering recomposition on change.
+ * 7. navArgument: Defines an argument that can be passed through a navigation route.
  *
- * * 7. LaunchedEffect: A composable that runs a suspend function (side-effect) when its key(s) change.
- *
- * * 8. NavHost: A composable that displays destinations from a navigation graph.
- *
- * * 9. composable(): A builder function to add a destination to the NavHost.
- *
- * * 10. popUpTo: A navigation action to clear the back stack up to a specific destination.
- *
- * * 11. collectAsState: Collects values from a Flow and represents the latest value as Compose State.
- *
+ * 8. popUpTo: A navigation action that clears screens from the back stack up to a specified destination.
  */
