@@ -73,15 +73,21 @@ fun ProfileScreen() {
                 fontSize = 20.sp)
         }
         // Gambar untuk mendeskripsikan page profile
-        Image(
-            painter = painterResource(id = R.drawable.profile_land),
-            contentDescription = "Profile Picture",
-            modifier = Modifier
-                .size(350.dp)
-                .clip(CircleShape)
-                .offset(y = (-40).dp),
+        Box(modifier = Modifier
+            .fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ){
+            Image(
+                painter = painterResource(id = R.drawable.profile_land),
+                contentDescription = "Profile Picture",
+                modifier = Modifier
+                    .size(350.dp)
+                    .clip(CircleShape)
+                    .offset(y = (-40).dp),
 
-        )
+                )
+        }
+
 
         // Card untuk menampung identitas dari si user (nama, profil picture, dan email)
         Card(modifier = Modifier
@@ -180,14 +186,14 @@ fun ProfileScreen() {
                ),
                shape = RoundedCornerShape(16.dp),
                colors = CardDefaults.cardColors(
-                   containerColor = Color.White
+                   containerColor = MaterialTheme.colorScheme.surface
                )
            ){
                Row(modifier = Modifier.padding(13.dp)){
                    Icon(
                        imageVector = Icons.Default.Settings,
                        contentDescription = "Notifications",
-                       tint = Color.Black,
+                       tint = Color(0xFF4CAF93),
                        modifier = Modifier
                            .size(28.dp)
                            .offset(y = 3.dp, x = 4.dp)
@@ -210,14 +216,14 @@ fun ProfileScreen() {
                 ),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = Color.White
+                    containerColor = MaterialTheme.colorScheme.surface
                 )
             ){
                 Row(modifier = Modifier.padding(13.dp)){
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = "Notifications",
-                        tint = Color.Black,
+                        tint = Color(0xFF4CAF93),
                         modifier = Modifier
                             .size(28.dp)
                             .offset(y = 3.dp, x = 4.dp)
@@ -241,7 +247,7 @@ fun ProfileScreen() {
                ),
                shape = RoundedCornerShape(16.dp),
                colors = CardDefaults.cardColors(
-                   containerColor = Color.White
+                   containerColor = MaterialTheme.colorScheme.surface
                )
 
            )
@@ -251,7 +257,7 @@ fun ProfileScreen() {
                    Icon(
                        imageVector = Icons.Default.Output,
                        contentDescription = "Notifications",
-                       tint = Color.Black,
+                       tint = Color(0xFF4CAF93),
                        modifier = Modifier
                            .size(28.dp)
                            .offset(y = 3.dp, x = 4.dp)
