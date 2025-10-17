@@ -104,9 +104,9 @@ class WellnessViewModel(application: Application) : AndroidViewModel(application
                             dataStore.getLastUpdated("health")
                         ) { current, target, updated ->
                             WellnessGoal(
-                                id = "health",
+                                id = "health_reminder",
                                 title = "Health Reminder",
-                                description = "Reminder for your health",
+                                description = "Start your day with healthy habits",
                                 iconType = WellnessIconType.HEALTH_REMINDER,
                                 currentValue = current,
                                 targetValue = target,

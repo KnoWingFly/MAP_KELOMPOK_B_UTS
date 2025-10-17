@@ -16,6 +16,7 @@ import com.example.map_kelompok_b_uts.ui.sleep.*
 import com.example.map_kelompok_b_uts.ui.hydration.HydrationDetailScreen
 import com.example.map_kelompok_b_uts.ui.energy.EnergyLevelScreen
 import com.example.map_kelompok_b_uts.ui.energy.EnergyTrackingScreen
+import com.example.map_kelompok_b_uts.ui.healthreminder.HealthReminderScreen
 
 /*================================== Navigation Routes ================================== */
 
@@ -30,6 +31,7 @@ sealed class WellnessRoute(val route: String) {
     object HydrationDetail : WellnessRoute("hydration_detail")
     object EnergyLevel : WellnessRoute("energy_level")
     object EnergyTracking : WellnessRoute("energy_tracking")
+    object HealthReminder : WellnessRoute("health_reminder")
 
     // Route with a dynamic argument for scheduleId
     object SleepSession : WellnessRoute("sleep_session/{scheduleId}") {
@@ -77,8 +79,16 @@ fun WellnessNavHost(
                         "sleep" -> navController.navigate(WellnessRoute.SleepQuality.route)
                         "hydration" -> navController.navigate(WellnessRoute.HydrationDetail.route)
                         "energy" -> navController.navigate(WellnessRoute.EnergyLevel.route)
+                        "health_reminder" -> navController.navigate(WellnessRoute.HealthReminder.route)
                     }
                 }
+            )
+        }
+
+        // Health Reminder feature Screens
+        composable(WellnessRoute.HealthReminder.route) {
+            HealthReminderScreen(
+                onBackClick = { navController.popBackStack() }
             )
         }
 
