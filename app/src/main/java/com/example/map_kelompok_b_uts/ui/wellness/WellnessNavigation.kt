@@ -14,12 +14,13 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.map_kelompok_b_uts.ui.sleep.*
 import com.example.map_kelompok_b_uts.ui.hydration.HydrationDetailScreen
+import com.example.map_kelompok_b_uts.ui.energy.EnergyLevelScreen
+import com.example.map_kelompok_b_uts.ui.energy.EnergyTrackingScreen
 
 /*================================== Navigation Routes ================================== */
 
 /**
  * Defines all possible navigation destinations within the wellness feature.
- * Using a sealed class ensures type safety and prevents typos in route strings.
  */
 sealed class WellnessRoute(val route: String) {
     object WellnessMain : WellnessRoute("wellness_main")
@@ -27,6 +28,8 @@ sealed class WellnessRoute(val route: String) {
     object SleepSchedule : WellnessRoute("sleep_schedule")
     object AddSleepSchedule : WellnessRoute("add_sleep_schedule")
     object HydrationDetail : WellnessRoute("hydration_detail")
+    object EnergyLevel : WellnessRoute("energy_level")
+    object EnergyTracking : WellnessRoute("energy_tracking")
 
     // Route with a dynamic argument for scheduleId
     object SleepSession : WellnessRoute("sleep_session/{scheduleId}") {
@@ -43,7 +46,6 @@ sealed class WellnessRoute(val route: String) {
 
 /**
  * Sets up the navigation graph for the wellness section.
- * It defines which screen composable corresponds to each route.
  */
 @Composable
 fun WellnessNavHost(
@@ -57,7 +59,6 @@ fun WellnessNavHost(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    // This effect runs whenever the currentRoute changes.
     // It notifies the parent if the user is currently in a sleep session.
     LaunchedEffect(currentRoute) {
         val isSleepSessionActive = currentRoute?.startsWith("sleep_session/") == true
@@ -75,19 +76,36 @@ fun WellnessNavHost(
                     when (goal.id) {
                         "sleep" -> navController.navigate(WellnessRoute.SleepQuality.route)
                         "hydration" -> navController.navigate(WellnessRoute.HydrationDetail.route)
+                        "energy" -> navController.navigate(WellnessRoute.EnergyLevel.route)
                     }
                 }
             )
         }
 
-        // Hydration detail screen
+        // Hydration feature screens
         composable(WellnessRoute.HydrationDetail.route) {
             HydrationDetailScreen(
-                onBackClick = { navController.popBackStack() } // Standard back navigation
+                onBackClick = { navController.popBackStack() }
             )
         }
 
-        // Sleep quality overview screen
+        // Energy feature screens
+        composable(WellnessRoute.EnergyLevel.route) {
+            EnergyLevelScreen(
+                onBackClick = { navController.popBackStack() },
+                onNavigateToTracking = {
+                    navController.navigate(WellnessRoute.EnergyTracking.route)
+                }
+            )
+        }
+
+        composable(WellnessRoute.EnergyTracking.route) {
+            EnergyTrackingScreen(
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+
+        // Sleep feature screens
         composable(WellnessRoute.SleepQuality.route) {
             SleepQualityScreen(
                 onBackClick = { navController.popBackStack() },
@@ -98,7 +116,6 @@ fun WellnessNavHost(
             )
         }
 
-        // Sleep schedule list screen
         composable(WellnessRoute.SleepSchedule.route) {
             SleepScheduleScreen(
                 onBackClick = { navController.popBackStack() },
@@ -113,24 +130,20 @@ fun WellnessNavHost(
             )
         }
 
-        // Add new sleep schedule screen
         composable(route = WellnessRoute.AddSleepSchedule.route) {
             AddSleepScheduleScreen(
-                onBackClick = { navController.navigateUp() }, // Generic back navigation
+                onBackClick = { navController.navigateUp() },
                 onScheduleCreated = { schedule ->
                     sleepViewModel.addSchedule(schedule)
-                    navController.navigateUp() // Go back after creating
+                    navController.navigateUp()
                 }
             )
         }
 
-        // Active sleep session screen
         composable(
             route = WellnessRoute.SleepSession.route,
-            // Defines the type of argument expected in the route
             arguments = listOf(navArgument("scheduleId") { type = NavType.StringType })
         ) { backStackEntry ->
-            // Extract the argument from the route
             val scheduleId = backStackEntry.arguments?.getString("scheduleId") ?: ""
             val sleepStartTime by sleepViewModel.sleepStartTime.collectAsState()
 
@@ -149,7 +162,6 @@ fun WellnessNavHost(
             }
         }
 
-        // Sleep results screen shown after a session ends
         composable(
             route = WellnessRoute.SleepResults.route,
             arguments = listOf(navArgument("durationMinutes") { type = NavType.LongType })
@@ -171,9 +183,10 @@ fun WellnessNavHost(
     }
 }
 
+/*================================== Navigation Wrapper ================================== */
+
 /**
  * A wrapper composable that creates and remembers the NavController.
- * This isolates the navigation logic from the parent composable.
  */
 @Composable
 fun WellnessNavigationWrapper(
@@ -187,7 +200,6 @@ fun WellnessNavigationWrapper(
         onNavigateToSleepSession = onNavigateToSleepSession
     )
 }
-
 
 /*================================== More Explanation ================================== */
 /*

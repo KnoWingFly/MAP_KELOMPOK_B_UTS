@@ -91,12 +91,10 @@ class WellnessViewModel(application: Application) : AndroidViewModel(application
                         WellnessGoal(
                             id = "energy",
                             title = "Energy Level",
-                            description = "See the steps for today",
+                            description = "Track your daily activity and energy",
                             iconType = WellnessIconType.ENERGY,
-                            currentValue = current,
-                            targetValue = target,
-                            unit = "steps",
-                            lastUpdated = updated
+                            currentValue = 0f,
+                            targetValue = 100f
                         )
                     }.collect { energyGoal ->
 
