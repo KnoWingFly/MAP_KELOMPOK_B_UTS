@@ -172,10 +172,23 @@ fun MainMenuContent(
                 DashboardScreen(
                     email = email,
                     onNavigateToCamera = {
-                        navController.navigate(Screen.FaceDetection.route)
+                        navController.navigate(Screen.FaceDetection.route) {
+                            popUpTo(navController.graph.startDestinationId) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     },
                     onNavigateToWellness = { wellnessRoute ->
-                        navController.navigate(wellnessRoute)
+                        navController.navigate(Screen.Wellness.route) {
+                            popUpTo(navController.graph.startDestinationId) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                        navController.navigate(wellnessRoute) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
