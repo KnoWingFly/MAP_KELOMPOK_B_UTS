@@ -1,4 +1,5 @@
 package com.example.map_kelompok_b_uts.ui.dashboard
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -43,21 +44,26 @@ import kotlin.math.abs
 
 /*================================== Data Models ================================== */
 
-/** Represents a user's mood entry for a specific day. */
+/**
+ * Represents a user's mood entry for a specific day.
+ */
 data class MoodEntry(
     val date: LocalDate,
     val mood: Int, // 1 (worst) to 5 (best)
     val note: String = ""
 )
 
-/** Represents a trackable daily activity metric. */
+/**
+ * Represents a trackable daily activity metric.
+ */
 data class ActivityMetric(
     val icon: ImageVector,
     val title: String,
     val currentValue: String,
     val targetValue: String,
     val progress: Float, // 0.0f to 1.0f
-    val color: Color
+    val color: Color,
+    val navigationRoute: String? = null // Route for navigation
 )
 
 /*================================== Dashboard Screen ================================== */
@@ -68,7 +74,8 @@ data class ActivityMetric(
 @Composable
 fun DashboardScreen(
     email: String?,
-    onNavigateToCamera: () -> Unit = {}
+    onNavigateToCamera: () -> Unit = {},
+    onNavigateToWellness: (String) -> Unit = {} // Navigation callback for wellness features
 ) {
     // Get first 3 chars of email before '@' for initials. Fallback if null.
     val userInitials = remember(email) {
@@ -87,7 +94,7 @@ fun DashboardScreen(
         )
     }
 
-    // Mock data for user activities
+    // Mock data for user activities with navigation routes
     val activities = remember {
         listOf(
             ActivityMetric(
@@ -96,7 +103,8 @@ fun DashboardScreen(
                 currentValue = "400 ml",
                 targetValue = "2000 ml",
                 progress = 0.2f,
-                color = Color(0xFF4FC3F7)
+                color = Color(0xFF4FC3F7),
+                navigationRoute = "wellness/hydration" // Direct route to hydration screen
             ),
             ActivityMetric(
                 icon = Icons.Default.Bedtime,
@@ -104,7 +112,8 @@ fun DashboardScreen(
                 currentValue = "6.8 hour",
                 targetValue = "8 hour",
                 progress = 0.85f,
-                color = Color(0xFF9575CD)
+                color = Color(0xFF9575CD),
+                navigationRoute = "wellness/sleep" // Direct route to sleep screen
             ),
             ActivityMetric(
                 icon = Icons.AutoMirrored.Filled.DirectionsWalk,
@@ -112,7 +121,8 @@ fun DashboardScreen(
                 currentValue = "2,354 steps",
                 targetValue = "10,000 steps",
                 progress = 0.24f,
-                color = Color(0xFF4CAF93)
+                color = Color(0xFF4CAF93),
+                navigationRoute = "wellness/energy" // Direct route to energy/steps screen
             )
         )
     }
@@ -122,7 +132,8 @@ fun DashboardScreen(
         userInitials = userInitials,
         moodEntries = moodEntries,
         activities = activities,
-        onNavigateToCamera = onNavigateToCamera
+        onNavigateToCamera = onNavigateToCamera,
+        onNavigateToWellness = onNavigateToWellness
     )
 }
 
@@ -134,7 +145,8 @@ private fun DashboardScreenContent(
     userInitials: String,
     moodEntries: List<MoodEntry>,
     activities: List<ActivityMetric>,
-    onNavigateToCamera: () -> Unit
+    onNavigateToCamera: () -> Unit,
+    onNavigateToWellness: (String) -> Unit
 ) {
     // State for the calendar and mood dialog
     var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
@@ -180,6 +192,7 @@ private fun DashboardScreenContent(
                 onMonthChanged = { newMonth ->
                     currentMonth = newMonth
                     val firstDayOfMonth = newMonth.atDay(1)
+                    // Reset week view to start of the new month's first week
                     currentWeekStart = firstDayOfMonth.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                 },
                 onWeekChanged = { newWeekStart ->
@@ -190,14 +203,26 @@ private fun DashboardScreenContent(
                 }
             )
             DepressionCheckCard(onNavigateToCamera = onNavigateToCamera)
+
+            // Activities Section Header
             Text(
                 text = "Activities",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
+
+            // Render each activity card with navigation
             activities.forEach { activity ->
-                ActivityCard(activity = activity)
+                ActivityCard(
+                    activity = activity,
+                    onClick = {
+                        // Navigate to wellness feature if route is provided
+                        activity.navigationRoute?.let { route ->
+                            onNavigateToWellness(route)
+                        }
+                    }
+                )
             }
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -405,16 +430,31 @@ private fun CalendarSection(
                 color = MaterialTheme.colorScheme.onBackground
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(onClick = { onMonthChanged(currentMonth.minusMonths(1)) }, modifier = Modifier.size(32.dp)) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous Month")
+                IconButton(
+                    onClick = { onMonthChanged(currentMonth.minusMonths(1)) },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        contentDescription = "Previous Month"
+                    )
                 }
-                IconButton(onClick = { onMonthChanged(currentMonth.plusMonths(1)) }, modifier = Modifier.size(32.dp)) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next Month")
+                IconButton(
+                    onClick = { onMonthChanged(currentMonth.plusMonths(1)) },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Next Month"
+                    )
                 }
             }
         }
         // Day of week headers (Mon, Tue, etc.)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
             listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { day ->
                 Text(
                     text = day,
@@ -432,7 +472,11 @@ private fun CalendarSection(
                 targetState = currentWeekStart,
                 label = "Calendar Week Animation",
                 transitionSpec = {
-                    val slideDirection = if (targetState.isAfter(initialState)) AnimatedContentTransitionScope.SlideDirection.Left else AnimatedContentTransitionScope.SlideDirection.Right
+                    // Check if we're moving forward or backward in time
+                    val slideDirection = if (targetState.isAfter(initialState))
+                        AnimatedContentTransitionScope.SlideDirection.Left // New week slides in from right
+                    else
+                        AnimatedContentTransitionScope.SlideDirection.Right // Old week slides in from left
                     slideIntoContainer(slideDirection) togetherWith slideOutOfContainer(slideDirection)
                 }
             ) { targetWeek ->
@@ -466,27 +510,36 @@ private fun CalendarDateItem(
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceAround // Distributes items evenly
+        verticalArrangement = Arrangement.SpaceAround
     ) {
         // Day of Week (e.g., M)
         Text(
             text = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(1),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
-            color = if (isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            color = if (isToday)
+                MaterialTheme.colorScheme.onPrimary
+            else
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
         )
         // Mood emoji or a placeholder dot
         Text(
             text = moodEntry?.let { getMoodEmoji(it.mood) } ?: "·",
             fontSize = if (moodEntry != null) 20.sp else 16.sp,
-            color = if (moodEntry == null) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f) else Color.Unspecified
+            color = if (moodEntry == null)
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
+            else
+                Color.Unspecified
         )
         // Day of Month (e.g., 15)
         Text(
             text = date.dayOfMonth.toString(),
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
-            color = if (isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+            color = if (isToday)
+                MaterialTheme.colorScheme.onPrimary
+            else
+                MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -507,20 +560,27 @@ private fun CalendarWeekView(
     val threshold = 100f // Swipe distance needed to trigger navigation
 
     Row(
-        // Handles horizontal swipe gestures to navigate between weeks
         modifier = Modifier
             .fillMaxWidth()
-            .pointerInput(currentWeekStart) { // Re-key to reset gesture state on week change
+            .pointerInput(currentWeekStart) { // Restart gesture detection if the week changes
                 detectHorizontalDragGestures(
                     onDragEnd = {
+                        // Check if swipe exceeded the minimum distance
                         if (abs(dragOffset) > threshold) {
-                            if (dragOffset > 0) onWeekChanged(currentWeekStart.minusWeeks(1)) // Swiped right
-                            else onWeekChanged(currentWeekStart.plusWeeks(1)) // Swiped left
+                            if (dragOffset > 0) {
+                                // Swiped right -> go to previous week
+                                onWeekChanged(currentWeekStart.minusWeeks(1))
+                            } else {
+                                // Swiped left -> go to next week
+                                onWeekChanged(currentWeekStart.plusWeeks(1))
+                            }
                         }
                         dragOffset = 0f // Reset offset
                     },
                     onDragCancel = { dragOffset = 0f },
-                    onHorizontalDrag = { _, dragAmount -> dragOffset += dragAmount }
+                    onHorizontalDrag = { _, dragAmount ->
+                        dragOffset += dragAmount
+                    }
                 )
             },
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -555,11 +615,22 @@ private fun DepressionCheckCard(onNavigateToCamera: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Card Title
-            Text("Brief Depression Checkup", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Brief Depression Checkup",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
             // Info section with icon
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Get an AI-based mood analysis.", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        "Get an AI-based mood analysis.",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium
+                    )
                     Text(
                         text = "Use your camera to check your facial expression.",
                         fontSize = 12.sp,
@@ -568,25 +639,46 @@ private fun DepressionCheckCard(onNavigateToCamera: () -> Unit) {
                     )
                 }
                 Box(
-                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(imageVector = Icons.Default.CameraAlt, contentDescription = "Camera", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+                    Icon(
+                        imageVector = Icons.Default.CameraAlt,
+                        contentDescription = "Camera",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(32.dp)
+                    )
                 }
             }
             // Action Button
-            Button(onClick = onNavigateToCamera, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+            Button(
+                onClick = onNavigateToCamera,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
                 Text("Start Checkup", fontSize = 16.sp)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
             // Result placeholder area
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(imageVector = Icons.Default.Assessment, contentDescription = "Result", tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.size(20.dp))
+                    Icon(
+                        imageVector = Icons.Default.Assessment,
+                        contentDescription = "Result",
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        modifier = Modifier.size(20.dp)
+                    )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Analysis Result", fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 }
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
                     Text(
                         text = "Your mood analysis will appear here. The AI will analyze your facial expressions to provide insights about your emotional state.",
                         fontSize = 12.sp,
@@ -605,34 +697,98 @@ private fun DepressionCheckCard(onNavigateToCamera: () -> Unit) {
  * Displays a single user activity metric with a progress bar.
  */
 @Composable
-private fun ActivityCard(activity: ActivityMetric) {
+private fun ActivityCard(
+    activity: ActivityMetric,
+    onClick: () -> Unit = {}
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(2.dp, RoundedCornerShape(16.dp)),
+            .shadow(2.dp, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick), // Made clickable
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
-                modifier = Modifier.size(48.dp).background(color = activity.color.copy(alpha = 0.2f), shape = RoundedCornerShape(12.dp)),
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(
+                        color = activity.color.copy(alpha = 0.2f),
+                        shape = RoundedCornerShape(12.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(imageVector = activity.icon, contentDescription = activity.title, tint = activity.color, modifier = Modifier.size(24.dp))
+                Icon(
+                    imageVector = activity.icon,
+                    contentDescription = activity.title,
+                    tint = activity.color,
+                    modifier = Modifier.size(24.dp)
+                )
             }
             Spacer(modifier = Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(text = activity.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Icon(imageVector = Icons.Default.ChevronRight, contentDescription = "Details", tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = activity.title,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = "Details",
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                    Text(text = activity.currentValue, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = activity.color)
-                    Text(text = activity.targetValue, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Text(
+                        text = activity.currentValue,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = activity.color
+                    )
+                    Text(
+                        text = activity.targetValue,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    )
                 }
                 // Progress bar
-                Box(modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(activity.color.copy(alpha = 0.2f))) {
-                    Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(activity.progress).background(brush = Brush.horizontalGradient(colors = listOf(activity.color.copy(alpha = 0.8f), activity.color)), shape = RoundedCornerShape(4.dp)))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(activity.color.copy(alpha = 0.2f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(activity.progress)
+                            .background(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(
+                                        activity.color.copy(alpha = 0.8f),
+                                        activity.color
+                                    )
+                                ),
+                                shape = RoundedCornerShape(4.dp)
+                            )
+                    )
                 }
             }
         }
@@ -643,7 +799,11 @@ private fun ActivityCard(activity: ActivityMetric) {
  * A popup dialog showing details for a selected mood entry.
  */
 @Composable
-private fun MoodDialog(date: LocalDate, moodEntry: MoodEntry?, onDismiss: () -> Unit) {
+private fun MoodDialog(
+    date: LocalDate,
+    moodEntry: MoodEntry?,
+    onDismiss: () -> Unit
+) {
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier
@@ -662,19 +822,50 @@ private fun MoodDialog(date: LocalDate, moodEntry: MoodEntry?, onDismiss: () -> 
                     fontWeight = FontWeight.Bold
                 )
                 if (moodEntry != null) {
+                    // Display recorded mood
                     Text(text = getMoodEmoji(moodEntry.mood), fontSize = 64.sp)
-                    Text(text = getMoodText(moodEntry.mood), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = getMoodColor(moodEntry.mood))
+                    Text(
+                        text = getMoodText(moodEntry.mood),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = getMoodColor(moodEntry.mood)
+                    )
                     if (moodEntry.note.isNotEmpty()) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                        Text(text = moodEntry.note, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), textAlign = TextAlign.Center)
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                        )
+                        Text(
+                            text = moodEntry.note,
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                            textAlign = TextAlign.Center
+                        )
                     }
                 } else {
-                    // Display when no mood is logged for the selected day
-                    Icon(imageVector = Icons.AutoMirrored.Filled.EventNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), modifier = Modifier.size(64.dp))
-                    Text(text = "No mood recorded", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                    Text(text = "Track your daily mood to see patterns over time", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), textAlign = TextAlign.Center)
+                    // Display placeholder for no entry
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.EventNote,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                        modifier = Modifier.size(64.dp)
+                    )
+                    Text(
+                        text = "No mood recorded",
+                        fontSize = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    )
+                    Text(
+                        text = "Track your daily mood to see patterns over time",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                        textAlign = TextAlign.Center
+                    )
                 }
-                Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
                     Text("Close")
                 }
             }
@@ -684,7 +875,9 @@ private fun MoodDialog(date: LocalDate, moodEntry: MoodEntry?, onDismiss: () -> 
 
 /*================================== Helper Functions ================================== */
 
-/** Returns an emoji string based on mood score (1-5). */
+/**
+ * Returns an emoji string based on mood score (1-5).
+ */
 private fun getMoodEmoji(mood: Int): String {
     return when (mood) {
         1 -> "😢"
@@ -696,7 +889,9 @@ private fun getMoodEmoji(mood: Int): String {
     }
 }
 
-/** Returns a descriptive text for a mood score. */
+/**
+ * Returns a descriptive text for a mood score.
+ */
 private fun getMoodText(mood: Int): String {
     return when (mood) {
         1 -> "Very Sad"
@@ -708,7 +903,9 @@ private fun getMoodText(mood: Int): String {
     }
 }
 
-/** Returns a color associated with a mood score. */
+/**
+ * Returns a color associated with a mood score.
+ */
 private fun getMoodColor(mood: Int): Color {
     return when (mood) {
         1 -> Color(0xFFE57373)
@@ -720,58 +917,25 @@ private fun getMoodColor(mood: Int): Color {
     }
 }
 
-/*================================== Preview Composable (idk why its broke as fk) ================================== */
-/*
-
-@Composable
-private fun DashboardScreenPreview(darkTheme: Boolean = false, content: @Composable () -> Unit) {
-    MAPUTSTheme(darkTheme = darkTheme) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            content()
-        }
-    }
-}
-
-@Preview(name = "Dashboard Light", showBackground = true)
-@Composable
-private fun DashboardScreenPreviewLight() {
-    DashboardScreenPreview {
-        DashboardScreen(
-            email = "user@example.com",
-            onNavigateToCamera = {}
-        )
-    }
-}
-
-@Preview(name = "Dashboard Dark", showBackground = true)
-@Composable
-private fun DashboardScreenPreviewDark() {
-    DashboardScreenPreview(darkTheme = true) {
-        DashboardScreen(
-            email = "user@example.com",
-            onNavigateToCamera = {}
-        )
-    }
-}*/
-
 /*================================== More Explanation ================================== */
 /*
- * 1. @Composable: Marks a function as a Jetpack Compose UI component.
+ * 1. @Composable: Marks a function as a reusable Compose UI component.
  *
- * 2. remember: Caches a value across recompositions, preserving state.
+ * 2. remember: Stores a value in memory during composition, survives recomposition.
  *
- * 3. derivedStateOf: Creates state that's calculated from other states; recomposes only when the result changes.
+ * 3. derivedStateOf: Calculates a value from other states; only recalculates if inputs change.
  *
- * 4. LaunchedEffect: Runs a coroutine side-effect when a key changes or on first composition.
+ * 4. LaunchedEffect(Unit): Runs a coroutine once when the composable first appears.
  *
- * 5. Animatable: A value holder for animations that provides fine-grained control like starting or stopping.
+ * 5. Animatable: A state holder for float/color values that can be animated.
  *
- * 6. pointerInput: A modifier to detect low-level pointer events like drags and taps.
+ * 6. AnimatedContent: Animates its content when a target state value changes.
  *
- * 7. AnimatedContent: A container that automatically animates its content when its target state changes.
+ * 7. pointerInput: A modifier to detect and handle low-level pointer gestures like drags.
  *
- * 8. org.threeten.bp.LocalDate: A backport of the Java 8 Time API, for using modern date/time on all Android versions.
+ * 8. org.threeten.bp: A backport of Java 8+ time APIs (LocalDate, etc.) for older Android versions.
+ *
+ * 9. TemporalAdjusters: Utility class for finding specific dates, e.g., "previous Monday".
+ *
+ * 10. ImageVector: Default format for icons in Compose (e.g., Icons.Default.Bedtime).
  */

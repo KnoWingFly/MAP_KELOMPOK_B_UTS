@@ -24,21 +24,56 @@ import com.example.map_kelompok_b_uts.ui.healthreminder.HealthReminderScreen
  * Defines all possible navigation destinations within the wellness feature.
  */
 sealed class WellnessRoute(val route: String) {
+    /**
+     * Main wellness hub screen showing all available wellness features
+     */
     object WellnessMain : WellnessRoute("wellness_main")
+
+    /**
+     * Sleep quality overview and statistics
+     */
     object SleepQuality : WellnessRoute("sleep_quality")
+
+    /**
+     * Sleep schedule management screen
+     */
     object SleepSchedule : WellnessRoute("sleep_schedule")
+
+    /**
+     * Screen for creating new sleep schedules
+     */
     object AddSleepSchedule : WellnessRoute("add_sleep_schedule")
+
+    /**
+     * Detailed hydration tracking and goals
+     */
     object HydrationDetail : WellnessRoute("hydration_detail")
+
+    /**
+     * Energy level overview and insights
+     */
     object EnergyLevel : WellnessRoute("energy_level")
+
+    /**
+     * Detailed energy tracking history
+     */
     object EnergyTracking : WellnessRoute("energy_tracking")
+
+    /**
+     * Health reminder configuration and management
+     */
     object HealthReminder : WellnessRoute("health_reminder")
 
-    // Route with a dynamic argument for scheduleId
+    /**
+     * Active sleep session screen with dynamic scheduleId parameter.
+     */
     object SleepSession : WellnessRoute("sleep_session/{scheduleId}") {
         fun createRoute(scheduleId: String) = "sleep_session/$scheduleId"
     }
 
-    // Route with a dynamic argument for sleep duration
+    /**
+     * Sleep results screen showing session summary with dynamic duration parameter.
+     */
     object SleepResults : WellnessRoute("sleep_results/{durationMinutes}") {
         fun createRoute(durationMinutes: Long) = "sleep_results/$durationMinutes"
     }
@@ -55,13 +90,16 @@ fun WellnessNavHost(
     onBackToMain: () -> Unit = {},
     onNavigateToSleepSession: (Boolean) -> Unit
 ) {
+    // Shared ViewModel for sleep-related screens
     val sleepViewModel: SleepViewModel = viewModel()
 
     // Observe the current navigation back stack to know which screen is visible
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    // It notifies the parent if the user is currently in a sleep session.
+    /**
+     * Monitors the current route and notifies the parent activity about sleep session state.
+     */
     LaunchedEffect(currentRoute) {
         val isSleepSessionActive = currentRoute?.startsWith("sleep_session/") == true
         onNavigateToSleepSession(isSleepSessionActive)
@@ -71,7 +109,9 @@ fun WellnessNavHost(
         navController = navController,
         startDestination = WellnessRoute.WellnessMain.route
     ) {
-        // Main wellness screen
+        /**
+         * Main wellness hub - shows all available wellness features as cards
+         */
         composable(WellnessRoute.WellnessMain.route) {
             WellnessScreen(
                 onGoalClick = { goal ->
@@ -85,21 +125,33 @@ fun WellnessNavHost(
             )
         }
 
-        // Health Reminder feature Screens
+        /*================================== Health Reminder Screens ================================== */
+
+        /**
+         * Health reminder management screen
+         */
         composable(WellnessRoute.HealthReminder.route) {
             HealthReminderScreen(
                 onBackClick = { navController.popBackStack() }
             )
         }
 
-        // Hydration feature screens
+        /*================================== Hydration Screens ================================== */
+
+        /**
+         * Detailed hydration tracking screen
+         */
         composable(WellnessRoute.HydrationDetail.route) {
             HydrationDetailScreen(
                 onBackClick = { navController.popBackStack() }
             )
         }
 
-        // Energy feature screens
+        /*================================== Energy Screens ================================== */
+
+        /**
+         * Energy level overview screen with insights and recommendations
+         */
         composable(WellnessRoute.EnergyLevel.route) {
             EnergyLevelScreen(
                 onBackClick = { navController.popBackStack() },
@@ -109,13 +161,20 @@ fun WellnessNavHost(
             )
         }
 
+        /**
+         * Detailed energy tracking history and patterns
+         */
         composable(WellnessRoute.EnergyTracking.route) {
             EnergyTrackingScreen(
                 onBackClick = { navController.popBackStack() }
             )
         }
 
-        // Sleep feature screens
+        /*================================== Sleep Screens ================================== */
+
+        /**
+         * Sleep quality overview screen showing statistics and insights
+         */
         composable(WellnessRoute.SleepQuality.route) {
             SleepQualityScreen(
                 onBackClick = { navController.popBackStack() },
@@ -126,6 +185,9 @@ fun WellnessNavHost(
             )
         }
 
+        /**
+         * Sleep schedule management screen - view and manage sleep schedules
+         */
         composable(WellnessRoute.SleepSchedule.route) {
             SleepScheduleScreen(
                 onBackClick = { navController.popBackStack() },
@@ -140,6 +202,9 @@ fun WellnessNavHost(
             )
         }
 
+        /**
+         * Screen for creating a new sleep schedule
+         */
         composable(route = WellnessRoute.AddSleepSchedule.route) {
             AddSleepScheduleScreen(
                 onBackClick = { navController.navigateUp() },
@@ -150,6 +215,9 @@ fun WellnessNavHost(
             )
         }
 
+        /**
+         * Active sleep session screen - tracks ongoing sleep with real-time duration
+         */
         composable(
             route = WellnessRoute.SleepSession.route,
             arguments = listOf(navArgument("scheduleId") { type = NavType.StringType })
@@ -164,7 +232,9 @@ fun WellnessNavHost(
                     onWakeUp = { durationMinutes ->
                         sleepViewModel.endSleepSession(durationMinutes)
                         // Navigate to results and clear back stack up to the schedule screen
-                        navController.navigate(WellnessRoute.SleepResults.createRoute(durationMinutes)) {
+                        navController.navigate(
+                            WellnessRoute.SleepResults.createRoute(durationMinutes)
+                        ) {
                             popUpTo(WellnessRoute.SleepSchedule.route)
                         }
                     }
@@ -172,6 +242,9 @@ fun WellnessNavHost(
             }
         }
 
+        /**
+         * Sleep results screen - shows summary of completed sleep session
+         */
         composable(
             route = WellnessRoute.SleepResults.route,
             arguments = listOf(navArgument("durationMinutes") { type = NavType.LongType })
@@ -210,22 +283,3 @@ fun WellnessNavigationWrapper(
         onNavigateToSleepSession = onNavigateToSleepSession
     )
 }
-
-/*================================== More Explanation ================================== */
-/*
- * 1. sealed class: A class that restricts inheritance, useful for defining a fixed set of types like navigation routes.
- *
- * 2. NavHostController: The central API for the Navigation component, used to navigate between composables.
- *
- * 3. rememberNavController: Creates and remembers a NavHostController, ensuring it survives recompositions.
- *
- * 4. NavHost: A composable that provides a container for navigation, defining the navigation graph.
- *
- * 5. composable { ... }: A builder function inside NavHost to define a single navigation destination.
- *
- * 6. LaunchedEffect: A composable that runs a suspend function (coroutine) when its key(s) change, tied to the composable's lifecycle.
- *
- * 7. navArgument: Defines an argument that can be passed through a navigation route.
- *
- * 8. popUpTo: A navigation action that clears screens from the back stack up to a specified destination.
- */
