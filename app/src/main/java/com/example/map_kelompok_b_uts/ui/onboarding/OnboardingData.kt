@@ -26,17 +26,17 @@ object OnboardingData {
         return listOf(
             OnboardingPage(
                 title = "Welcome to FaceWell",
-                description = "Your application everyday life. Lorem ipsum dolor sit amet, consectetur adipiscing dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip.",
+                description = "Your application for everyday life. Start your journey to a healthier, happier you by tracking your daily habits and understanding your well-being.",
                 image = R.drawable.onboard_1
             ),
             OnboardingPage(
                 title = "Your Application Everyday life",
-                description = "Lorem ipsum dolor sit amet, consectetur adipiscing dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip.",
+                description = "Easily monitor your key wellness metrics, from hydration and sleep to mood and energy levels. FaceWell helps you build consistent, positive routines..",
                 image = R.drawable.onboard_2
             ),
             OnboardingPage(
                 title = "Your Application Everyday life",
-                description = "Lorem ipsum dolor sit amet, consectetur adipiscing dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip.",
+                description = "Gain valuable insights into your lifestyle patterns and receive personalized tips to feel your best. Let's get started on your path to wellness!",
                 image = R.drawable.onboard_3
             )
         )

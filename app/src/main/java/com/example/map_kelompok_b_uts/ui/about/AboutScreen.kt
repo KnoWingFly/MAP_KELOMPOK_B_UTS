@@ -129,8 +129,7 @@ private fun AppDescriptionCard() {
             // trimIndent() removes leading whitespace from this multi-line string.
             Text(
                 text = """
-                    Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.
-                    Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+                    This application was developed by Kelompok B as a project for the Mobile Application Programming course. It is designed as an all-in-one companion for building healthier habits, allowing you to track key wellness metrics like hydration, sleep quality, and energy levels in a simple, modern interface.
                 """.trimIndent(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
