@@ -71,34 +71,41 @@ class AuthViewModelFactory(private val repository: AuthRepository) : ViewModelPr
 /*================================== Auth Activity ================================== */
 class AuthActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
         setContent {
             MAPUTSTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    val onboardingPreferences = remember { OnboardingPreferences(this) }
-                    val isOnboardingCompleted by onboardingPreferences.isOnboardingCompleted.collectAsState(initial = false)
+                    val onboardingPrefs = remember { OnboardingPreferences(this) }
+                    val isOnboardingCompleted by onboardingPrefs.isOnboardingCompleted.collectAsState(initial = false)
                     val scope = rememberCoroutineScope()
 
+                    // Show appropriate screen based on onboarding status
                     if (isOnboardingCompleted) {
+                        // Onboarding completed -> Show login/signup
                         val authRepository = AuthRepository(this)
-                        val authViewModel: AuthViewModel = viewModel(factory = AuthViewModelFactory(authRepository))
+                        val authViewModel: AuthViewModel = viewModel(
+                            factory = AuthViewModelFactory(authRepository)
+                        )
+
                         AuthScreen(
                             viewModel = authViewModel,
                             onResetOnboarding = {
                                 scope.launch {
-                                    onboardingPreferences.resetOnboarding()
+                                    onboardingPrefs.resetOnboarding()
                                 }
                             }
                         )
                     } else {
+                        // Show onboarding first
                         OnboardingScreen(
-                            onFinish = { // Corrected this line from 'onFinished' to 'onFinish'
+                            onFinish = {
                                 scope.launch {
-                                    onboardingPreferences.setOnboardingCompleted()
+                                    onboardingPrefs.setOnboardingCompleted()
                                 }
                             }
                         )
@@ -109,9 +116,13 @@ class AuthActivity : ComponentActivity() {
     }
 }
 
+
 /*================================== Auth Screen Composable ================================== */
 @Composable
-fun AuthScreen(viewModel: AuthViewModel, onResetOnboarding: () -> Unit) {
+fun AuthScreen(
+    viewModel: AuthViewModel,
+    onResetOnboarding: () -> Unit
+) {
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     val passwordValidation by viewModel.passwordValidation.collectAsStateWithLifecycle()
 
@@ -120,6 +131,7 @@ fun AuthScreen(viewModel: AuthViewModel, onResetOnboarding: () -> Unit) {
 
     val credentialManager = remember { CredentialManager.create(context) }
 
+    // Navigate to MainMenuActivity when user successfully logs in and verifies email
     LaunchedEffect(authState.isSignedIn, authState.isEmailVerified) {
         if (authState.isSignedIn && authState.isEmailVerified) {
             val intent = Intent(context, MainMenuActivity::class.java)
@@ -128,6 +140,7 @@ fun AuthScreen(viewModel: AuthViewModel, onResetOnboarding: () -> Unit) {
         }
     }
 
+    // Show error messages as toast
     LaunchedEffect(authState.errorMessage) {
         authState.errorMessage?.let { message ->
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
@@ -156,9 +169,10 @@ fun AuthScreen(viewModel: AuthViewModel, onResetOnboarding: () -> Unit) {
                     val credential = result.credential
 
                     if (credential is CustomCredential &&
-                        credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-
-                        val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
+                        credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                    ) {
+                        val googleIdTokenCredential =
+                            GoogleIdTokenCredential.createFrom(credential.data)
                         val idToken = googleIdTokenCredential.idToken
                         viewModel.signInWithGoogle(idToken, authState.rememberMe)
                     } else {
