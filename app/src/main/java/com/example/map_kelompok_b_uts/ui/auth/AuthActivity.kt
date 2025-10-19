@@ -60,7 +60,6 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.launch
 
-/*================================== ViewModel Factory ================================== */
 class AuthViewModelFactory(private val repository: AuthRepository) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(AuthViewModel::class.java)) {
@@ -71,7 +70,6 @@ class AuthViewModelFactory(private val repository: AuthRepository) : ViewModelPr
     }
 }
 
-/*================================== Auth Activity ================================== */
 class AuthActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,9 +85,7 @@ class AuthActivity : ComponentActivity() {
                     val isOnboardingCompleted by onboardingPrefs.isOnboardingCompleted.collectAsState(initial = false)
                     val scope = rememberCoroutineScope()
 
-                    // Show appropriate screen based on onboarding status
                     if (isOnboardingCompleted) {
-                        // Onboarding completed -> Show login/signup
                         val authRepository = AuthRepository(this)
                         val authViewModel: AuthViewModel = viewModel(
                             factory = AuthViewModelFactory(authRepository)
@@ -104,7 +100,6 @@ class AuthActivity : ComponentActivity() {
                             }
                         )
                     } else {
-                        // Show onboarding first
                         OnboardingScreen(
                             onFinish = {
                                 scope.launch {
@@ -119,8 +114,6 @@ class AuthActivity : ComponentActivity() {
     }
 }
 
-
-/*================================== Auth Screen Composable ================================== */
 @Composable
 fun AuthScreen(
     viewModel: AuthViewModel,
@@ -134,7 +127,6 @@ fun AuthScreen(
 
     val credentialManager = remember { CredentialManager.create(context) }
 
-    // Navigate to MainMenuActivity when user successfully logs in and verifies email
     LaunchedEffect(authState.isSignedIn, authState.isEmailVerified) {
         if (authState.isSignedIn && authState.isEmailVerified) {
             val intent = Intent(context, MainMenuActivity::class.java)
@@ -143,11 +135,17 @@ fun AuthScreen(
         }
     }
 
-    // Show error messages as toast
     LaunchedEffect(authState.errorMessage) {
         authState.errorMessage?.let { message ->
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             viewModel.clearError()
+        }
+    }
+
+    LaunchedEffect(authState.verificationMessage) {
+        authState.verificationMessage?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            viewModel.clearVerificationMessage()
         }
     }
 
@@ -199,7 +197,6 @@ fun AuthScreen(
     )
 }
 
-/*================================== Auth Screen Content ================================== */
 @Composable
 fun AuthScreenContent(
     authState: AuthState,
@@ -229,7 +226,6 @@ fun AuthScreenContent(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Fixed Header Section (Not Scrollable)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -238,7 +234,6 @@ fun AuthScreenContent(
                     .padding(top = 48.dp, bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Logo and App Name
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
@@ -262,7 +257,6 @@ fun AuthScreenContent(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Welcome Text
                 Text(
                     text = "Welcome to FaceWell",
                     style = MaterialTheme.typography.titleLarge,
@@ -280,14 +274,12 @@ fun AuthScreenContent(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Segmented Tab Control
                 SegmentedTabControl(
                     selectedTab = selectedTab,
                     onTabSelected = { selectedTab = it }
                 )
             }
 
-            // Scrollable Form Section
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -296,7 +288,6 @@ fun AuthScreenContent(
                     .padding(top = 24.dp, bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Email Field
                 AnimatedTextField(
                     value = email,
                     onValueChange = { email = it },
@@ -308,7 +299,6 @@ fun AuthScreenContent(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Password Field
                 AnimatedPasswordField(
                     password = password,
                     onPasswordChange = {
@@ -340,7 +330,6 @@ fun AuthScreenContent(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Remember Me & Forgot Password Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -353,7 +342,7 @@ fun AuthScreenContent(
                     )
 
                     TextButton(
-                        onClick = { /* TODO: Implement forgot password */ },
+                        onClick = { },
                         enabled = !authState.isLoading
                     ) {
                         Text(
@@ -366,7 +355,6 @@ fun AuthScreenContent(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Auth Button
                 AnimatedAuthButton(
                     text = if (isSignUp) "Sign Up" else "Login",
                     isLoading = authState.isLoading,
@@ -382,12 +370,10 @@ fun AuthScreenContent(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Divider
                 SocialSignInDivider()
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Google Sign In Button
                 GoogleSignInButton(
                     onClick = onGoogleSignIn,
                     isEnabled = !authState.isLoading
@@ -395,7 +381,6 @@ fun AuthScreenContent(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Debug Button
                 TextButton(onClick = onResetOnboarding) {
                     Text(
                         text = "Reset Onboarding (Debug)",
@@ -406,17 +391,15 @@ fun AuthScreenContent(
             }
         }
 
-        // Email Verification Overlay Dialog
         if (authState.isSignedIn && !authState.isEmailVerified) {
             EmailVerificationDialog(
+                isLoading = authState.isLoading,
                 onResend = onSendVerification,
                 onReload = onReloadUser
             )
         }
     }
 }
-
-/*================================== UI Components ================================== */
 
 @Composable
 private fun SegmentedTabControl(selectedTab: Int, onTabSelected: (Int) -> Unit) {
@@ -438,7 +421,6 @@ private fun SegmentedTabControl(selectedTab: Int, onTabSelected: (Int) -> Unit) 
             label = "tab_indicator_offset"
         )
 
-        // Animated indicator background
         Box(
             modifier = Modifier
                 .offset(x = animatedOffset)
@@ -448,7 +430,6 @@ private fun SegmentedTabControl(selectedTab: Int, onTabSelected: (Int) -> Unit) 
                 .background(MaterialTheme.colorScheme.primary)
         )
 
-        // Tab buttons
         Row(
             modifier = Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.SpaceEvenly
@@ -468,7 +449,6 @@ private fun SegmentedTabControl(selectedTab: Int, onTabSelected: (Int) -> Unit) 
         }
     }
 }
-
 
 @Composable
 private fun SegmentedTab(
@@ -743,7 +723,11 @@ private fun GoogleSignInButton(onClick: () -> Unit, isEnabled: Boolean) {
 }
 
 @Composable
-private fun EmailVerificationDialog(onResend: () -> Unit, onReload: () -> Unit) {
+private fun EmailVerificationDialog(
+    isLoading: Boolean,
+    onResend: () -> Unit,
+    onReload: () -> Unit
+) {
     Dialog(onDismissRequest = { }) {
         Card(
             modifier = Modifier
@@ -781,31 +765,37 @@ private fun EmailVerificationDialog(onResend: () -> Unit, onReload: () -> Unit) 
                     lineHeight = 20.sp
                 )
                 Spacer(modifier = Modifier.height(24.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedButton(
-                        onClick = onResend,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp)
+
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(36.dp),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Resend")
-                    }
-                    Button(
-                        onClick = onReload,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text("Verified")
+                        OutlinedButton(
+                            onClick = onResend,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Resend")
+                        }
+                        Button(
+                            onClick = onReload,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("I've Verified")
+                        }
                     }
                 }
             }
         }
     }
 }
-
-/*================================== Preview Composables ================================== */
 
 @Composable
 private fun AuthScreenPreview(darkTheme: Boolean = false, content: @Composable () -> Unit) {
@@ -837,7 +827,7 @@ private fun AuthScreenContentPreviewLight() {
     }
 }
 
-@Preview(name = "Sign Up Screen Light"  , showBackground = true)
+@Preview(name = "Sign Up Screen Light", showBackground = true)
 @Composable
 private fun AuthScreenContentSignUpPreviewLight() {
     AuthScreenPreview {
@@ -874,7 +864,7 @@ private fun AuthScreenContentPreviewDark() {
     }
 }
 
-@Preview(name = "Login Screen Dark", showBackground = true)
+@Preview(name = "Sign Up Screen Dark", showBackground = true)
 @Composable
 private fun AuthScreenContentSignUpPreviewDark() {
     AuthScreenPreview(darkTheme = true) {
@@ -892,19 +882,3 @@ private fun AuthScreenContentSignUpPreviewDark() {
         )
     }
 }
-
-/*================================== More Explanation ================================== */
-/*
-* 1. @Suppress: annotation that used to supress compiler warning/errors for some codes
-* 2. enableEdgetoEdge: configures an activity to draw content edge-to-edge, utilizing the entire screen (include status bar + nav bar)
-* 3. Surface: provides container for other composables (shape, bg color, elevation, border, etc)
-* 4. LaunchedEffect: side-effect in coroutine when composable enter the compostion or specific keys change
-* 5. CollectAsstateWithlifecycle: collects values from stateflow or flow and exposes them as state object in composable
-* 6. Spacer: adds empty space in a layout
-*
-* In Indonesia (2-5 karena agak susah dijelasin):
-* 2. menggunakan seluruh layar termasuk status bar ama nav bar
-* 3. kotak buat nampung elemen UI aja intinya
-* 4. jalanin tugas sampingan (kek navigasi/tampilin msg) saat sebuah status ittu berubah, hanya aktif selama elemen UI ada
-* 5. hubungin data dinamis (stateFlow) ke UI agar otomatis update
- */
