@@ -55,9 +55,10 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
 
     // Firebase
-    implementation(platform(libs.firebase.bom))
+    implementation(platform("com.google.firebase:firebase-bom:34.4.0"))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.analytics)
+    implementation("com.google.firebase:firebase-firestore")
 
     // Google Sign In
     implementation(libs.play.services.auth)
