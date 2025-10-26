@@ -1,0 +1,179 @@
+package com.example.map_kelompok_b_uts.data.repo
+
+import android.util.Log
+import com.example.map_kelompok_b_uts.data.model.SleepQuality
+import com.example.map_kelompok_b_uts.data.model.SleepSchedule
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.firestore
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.tasks.await
+import org.threeten.bp.LocalDate
+import org.threeten.bp.LocalTime
+import org.threeten.bp.format.DateTimeFormatter
+
+class SleepRepository {
+
+    private val db = Firebase.firestore
+    private val auth = FirebaseAuth.getInstance()
+
+    private fun getUserId(): String? = auth.currentUser?.uid
+
+    private fun getUserSleepSchedulesRef() =
+        getUserId()?.let { db.collection("users").document(it).collection("sleepSchedules") }
+
+    private fun getUserSleepQualityRef() =
+        getUserId()?.let { db.collection("users").document(it).collection("sleepQuality").document("current") }
+
+    fun getSleepSchedules(): Flow<Result<List<SleepSchedule>>> = callbackFlow {
+        val userId = getUserId()
+        if (userId == null) {
+            trySend(Result.failure(Exception("User not authenticated")))
+            close()
+            return@callbackFlow
+        }
+
+        val listener = getUserSleepSchedulesRef()?.addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                trySend(Result.failure(error))
+                return@addSnapshotListener
+            }
+
+            val schedules = snapshot?.documents?.mapNotNull { doc ->
+                try {
+                    val data = doc.data ?: return@mapNotNull null
+                    SleepSchedule(
+                        id = doc.id,
+                        sleepFrom = LocalTime.parse(data["sleepFrom"] as String, DateTimeFormatter.ISO_LOCAL_TIME),
+                        sleepTo = LocalTime.parse(data["sleepTo"] as String, DateTimeFormatter.ISO_LOCAL_TIME),
+                        isEnabled = data["isEnabled"] as? Boolean ?: true,
+                        isRecurring = data["isRecurring"] as? Boolean ?: true,
+                        recurringDays = (data["recurringDays"] as? List<Long>)?.map { it.toInt() }?.toSet() ?: emptySet(),
+                        specificDate = (data["specificDate"] as? String)?.let {
+                            LocalDate.parse(it, DateTimeFormatter.ISO_LOCAL_DATE)
+                        }
+                    )
+                } catch (e: Exception) {
+                    Log.e("SleepRepository", "Error parsing schedule", e)
+                    null
+                }
+            } ?: emptyList()
+
+            trySend(Result.success(schedules))
+        }
+
+        awaitClose { listener?.remove() }
+    }
+
+    suspend fun addSleepSchedule(schedule: SleepSchedule): Result<Unit> {
+        return try {
+            val userId = getUserId() ?: return Result.failure(Exception("User not authenticated"))
+
+            val data = hashMapOf(
+                "sleepFrom" to schedule.sleepFrom.format(DateTimeFormatter.ISO_LOCAL_TIME),
+                "sleepTo" to schedule.sleepTo.format(DateTimeFormatter.ISO_LOCAL_TIME),
+                "isEnabled" to schedule.isEnabled,
+                "isRecurring" to schedule.isRecurring,
+                "recurringDays" to schedule.recurringDays.toList(),
+                "specificDate" to schedule.specificDate?.format(DateTimeFormatter.ISO_LOCAL_DATE)
+            )
+
+            getUserSleepSchedulesRef()?.document(schedule.id)?.set(data)?.await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e("SleepRepository", "Error adding schedule", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateSleepSchedule(schedule: SleepSchedule): Result<Unit> {
+        return try {
+            val userId = getUserId() ?: return Result.failure(Exception("User not authenticated"))
+
+            val data = hashMapOf(
+                "sleepFrom" to schedule.sleepFrom.format(DateTimeFormatter.ISO_LOCAL_TIME),
+                "sleepTo" to schedule.sleepTo.format(DateTimeFormatter.ISO_LOCAL_TIME),
+                "isEnabled" to schedule.isEnabled,
+                "isRecurring" to schedule.isRecurring,
+                "recurringDays" to schedule.recurringDays.toList(),
+                "specificDate" to schedule.specificDate?.format(DateTimeFormatter.ISO_LOCAL_DATE)
+            )
+
+            getUserSleepSchedulesRef()?.document(schedule.id)?.set(data)?.await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e("SleepRepository", "Error updating schedule", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteSleepSchedule(scheduleId: String): Result<Unit> {
+        return try {
+            val userId = getUserId() ?: return Result.failure(Exception("User not authenticated"))
+
+            getUserSleepSchedulesRef()?.document(scheduleId)?.delete()?.await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e("SleepRepository", "Error deleting schedule", e)
+            Result.failure(e)
+        }
+    }
+
+    fun getSleepQuality(): Flow<Result<SleepQuality>> = callbackFlow {
+        val userId = getUserId()
+        if (userId == null) {
+            trySend(Result.failure(Exception("User not authenticated")))
+            close()
+            return@callbackFlow
+        }
+
+        val listener = getUserSleepQualityRef()?.addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                trySend(Result.failure(error))
+                return@addSnapshotListener
+            }
+
+            val data = snapshot?.data
+            val quality = if (data != null) {
+                try {
+                    SleepQuality(
+                        score = (data["score"] as? Long)?.toInt() ?: 80,
+                        averageDuration = data["averageDuration"] as? String ?: "6-8 Hours",
+                        sleepStatus = data["sleepStatus"] as? String ?: "Good",
+                        lastNightHours = (data["lastNightHours"] as? Double)?.toFloat() ?: 7.5f
+                    )
+                } catch (e: Exception) {
+                    Log.e("SleepRepository", "Error parsing sleep quality", e)
+                    SleepQuality()
+                }
+            } else {
+                SleepQuality()
+            }
+
+            trySend(Result.success(quality))
+        }
+
+        awaitClose { listener?.remove() }
+    }
+
+    suspend fun updateSleepQuality(quality: SleepQuality): Result<Unit> {
+        return try {
+            val userId = getUserId() ?: return Result.failure(Exception("User not authenticated"))
+
+            val data = hashMapOf(
+                "score" to quality.score,
+                "averageDuration" to quality.averageDuration,
+                "sleepStatus" to quality.sleepStatus,
+                "lastNightHours" to quality.lastNightHours
+            )
+
+            getUserSleepQualityRef()?.set(data)?.await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e("SleepRepository", "Error updating sleep quality", e)
+            Result.failure(e)
+        }
+    }
+}

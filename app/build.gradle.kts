@@ -58,7 +58,7 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:34.4.0"))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.analytics)
-    implementation("com.google.firebase:firebase-firestore")
+    implementation(libs.firebase.firestore)
 
     // Google Sign In
     implementation(libs.play.services.auth)
