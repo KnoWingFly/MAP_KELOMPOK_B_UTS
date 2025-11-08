@@ -2,6 +2,7 @@ package com.example.map_kelompok_b_uts.ui.main
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -9,9 +10,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -23,6 +24,7 @@ import com.example.map_kelompok_b_uts.ui.about.AboutScreen
 import com.example.map_kelompok_b_uts.ui.auth.AuthActivity
 import com.example.map_kelompok_b_uts.ui.auth.AuthViewModel
 import com.example.map_kelompok_b_uts.ui.auth.AuthViewModelFactory
+import com.example.map_kelompok_b_uts.ui.auth.NavigationDestination
 import com.example.map_kelompok_b_uts.ui.dashboard.DashboardScreen
 import com.example.map_kelompok_b_uts.ui.main.components.BottomNavigationBar
 import com.example.map_kelompok_b_uts.ui.navigation.Screen
@@ -31,28 +33,23 @@ import com.example.map_kelompok_b_uts.ui.settings.SettingsScreen
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 import com.example.map_kelompok_b_uts.ui.wellness.WellnessNavigationWrapper
 import com.jakewharton.threetenabp.AndroidThreeTen
+import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.dp
 
 /**
  * Main activity holding the app's primary navigation after login.
  */
 class MainMenuActivity : ComponentActivity() {
-    private lateinit var authViewModel: AuthViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Draw content behind system bars (status bar, nav bar)
         enableEdgeToEdge()
-        // Init backported time library for older Android versions
         AndroidThreeTen.init(this)
 
-        // Setup ViewModel with its repository
-        val authRepository = AuthRepository(this)
-        authViewModel = ViewModelProvider(this, AuthViewModelFactory(authRepository))[AuthViewModel::class.java]
+        Log.d("MainMenuActivity", "onCreate called")
 
         setContent {
-            // `null` = use system, `true`/`false` = user's override
             var userSelectedDarkMode by remember { mutableStateOf<Boolean?>(null) }
-            // Use user's choice if set, otherwise default to system theme
             val isDarkMode = userSelectedDarkMode ?: isSystemInDarkTheme()
 
             MAPUTSTheme(darkTheme = isDarkMode) {
@@ -60,33 +57,127 @@ class MainMenuActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    // Observe auth state changes safely with lifecycle
+                    val authRepository = remember { AuthRepository(this) }
+                    val authViewModel: AuthViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+                        factory = AuthViewModelFactory(authRepository)
+                    )
+
                     val authState by authViewModel.authState.collectAsStateWithLifecycle()
                     val context = LocalContext.current
 
-                    // Triggers when authState.isSignedIn changes
+                    // Add timeout to force show main content if stuck
+                    var timeoutReached by remember { mutableStateOf(false) }
+
+                    LaunchedEffect(Unit) {
+                        Log.d("MainMenuActivity", "LaunchedEffect: Refreshing profile status")
+                        authViewModel.refreshProfileStatus()
+
+                        // Timeout after 5 seconds
+                        delay(5000)
+                        if (authState.navigationDestination == null) {
+                            Log.e("MainMenuActivity", "Timeout reached, forcing MAIN_MENU")
+                            timeoutReached = true
+                        }
+                    }
+
+                    // Log state changes
+                    LaunchedEffect(authState) {
+                        Log.d("MainMenuActivity", "Auth State Changed:")
+                        Log.d("MainMenuActivity", "  - isSignedIn: ${authState.isSignedIn}")
+                        Log.d("MainMenuActivity", "  - isEmailVerified: ${authState.isEmailVerified}")
+                        Log.d("MainMenuActivity", "  - navigationDestination: ${authState.navigationDestination}")
+                        Log.d("MainMenuActivity", "  - needsUsername: ${authState.needsUsername}")
+                        Log.d("MainMenuActivity", "  - needsHealthProfile: ${authState.needsHealthProfile}")
+                    }
+
                     LaunchedEffect(authState.isSignedIn) {
                         if (!authState.isSignedIn) {
-                            // If user logs out, redirect to AuthActivity
+                            Log.d("MainMenuActivity", "User not signed in, navigating to AuthActivity")
                             val intent = Intent(context, AuthActivity::class.java)
+                            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                             context.startActivity(intent)
-                            // Finish this activity so user can't go "back" to it
                             (context as? ComponentActivity)?.finish()
                         }
                     }
 
-                    // Only show main content if user is signed in
                     if (authState.isSignedIn) {
-                        MainMenuContent(
-                            email = authState.user?.email,
-                            isDarkMode = isDarkMode,
-                            onDarkModeChange = { userChoice ->
-                                userSelectedDarkMode = userChoice
-                            },
-                            onSignOut = {
-                                authViewModel.signOut()
+                        if (!authState.isEmailVerified) {
+                            Log.d("MainMenuActivity", "Email not verified, navigating to AuthActivity")
+                            LaunchedEffect(Unit) {
+                                val intent = Intent(context, AuthActivity::class.java)
+                                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                context.startActivity(intent)
+                                (context as? ComponentActivity)?.finish()
                             }
-                        )
+                        }
+                        else {
+                            LaunchedEffect(authState.navigationDestination) {
+                                authState.navigationDestination?.let { destination ->
+                                    Log.d("MainMenuActivity", "Navigation destination: $destination")
+                                    when (destination) {
+                                        NavigationDestination.USERNAME_SETUP -> {
+                                            Log.d("MainMenuActivity", "Navigating to UsernameSetupActivity")
+                                            val intent = Intent(context, com.example.map_kelompok_b_uts.ui.profile.UsernameSetupActivity::class.java)
+                                            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                            context.startActivity(intent)
+                                            (context as? ComponentActivity)?.finish()
+                                        }
+                                        NavigationDestination.HEALTH_PROFILE -> {
+                                            Log.d("MainMenuActivity", "Navigating to HealthProfileActivity")
+                                            val intent = Intent(context, com.example.map_kelompok_b_uts.ui.profile.HealthProfileActivity::class.java)
+                                            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                            context.startActivity(intent)
+                                            (context as? ComponentActivity)?.finish()
+                                        }
+                                        NavigationDestination.MAIN_MENU -> {
+                                            Log.d("MainMenuActivity", "Staying in MainActivity - destination is MAIN_MENU")
+                                            // Don't clear navigation destination when staying in MainActivity
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Show main content if destination is MAIN_MENU (removed timeout check)
+                            if (authState.navigationDestination == NavigationDestination.MAIN_MENU) {
+                                Log.d("MainMenuActivity", "Showing main content")
+                                MainMenuContent(
+                                    email = authState.user?.email,
+                                    isDarkMode = isDarkMode,
+                                    onDarkModeChange = { userChoice ->
+                                        userSelectedDarkMode = userChoice
+                                    },
+                                    onSignOut = {
+                                        authViewModel.signOut()
+                                    }
+                                )
+                            }
+                            else {
+                                // Show loading while checking profile status
+                                Log.d("MainMenuActivity", "Showing loading indicator")
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                                    ) {
+                                        CircularProgressIndicator()
+                                        Text(
+                                            text = "Loading your profile...",
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        if (timeoutReached) {
+                                            Text(
+                                                text = "Taking longer than expected...",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -364,22 +455,3 @@ fun MainMenuContent(
         }
     }
 }
-
-/*================================== More Explanation ================================== */
-/*
- * 1. enableEdgeToEdge: API to make app display full-screen, behind system bars.
- *
- * 2. AndroidThreeTen: A library that backports Java 8 time APIs (LocalDate, etc.) to older Android.
- *
- * 3. collectAsStateWithLifecycle: Collects a Flow as State, aware of lifecycle (e.g., pauses on background).
- *
- * 4. LaunchedEffect(key): A composable that runs a coroutine when 'key' changes.
- *
- * 5. Scaffold: A standard M3 layout component providing slots for top bar, bottom bar, content, etc.
- *
- * 6. NavHost: Composable that defines a navigation graph; swaps content based on routes.
- *
- * 7. launchSingleTop = true: Prevents re-creating a screen if it's already at the top of the stack.
- *
- * 8. popUpTo: Navigation action to remove screens from the back stack up to a specific route.
- */

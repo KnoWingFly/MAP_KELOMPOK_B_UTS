@@ -51,6 +51,16 @@
             android:exported="false"
             android:theme="@style/Theme.MAP_KELOMPOK_B_UTS" />
 
+        <activity
+            android:name=".ui.profile.UsernameSetupActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MAP_KELOMPOK_B_UTS" />
+
+        <activity
+            android:name=".ui.profile.HealthProfileActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MAP_KELOMPOK_B_UTS" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

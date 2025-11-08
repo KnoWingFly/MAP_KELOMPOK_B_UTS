@@ -55,11 +55,14 @@ import com.example.map_kelompok_b_uts.ui.onboarding.OnboardingScreen
 import com.example.map_kelompok_b_uts.R
 import com.example.map_kelompok_b_uts.data.repo.AuthRepository
 import com.example.map_kelompok_b_uts.data.local.OnboardingPreferences
+import com.example.map_kelompok_b_uts.ui.profile.HealthProfileActivity
+import com.example.map_kelompok_b_uts.ui.profile.UsernameSetupActivity
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.launch
 
+// AuthViewModelFactory.kt
 class AuthViewModelFactory(private val repository: AuthRepository) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(AuthViewModel::class.java)) {
@@ -86,11 +89,10 @@ class AuthActivity : ComponentActivity() {
                     val scope = rememberCoroutineScope()
 
                     if (isOnboardingCompleted) {
-                        val authRepository = AuthRepository(this)
+                        val authRepository = remember { AuthRepository(this) }
                         val authViewModel: AuthViewModel = viewModel(
                             factory = AuthViewModelFactory(authRepository)
                         )
-
                         AuthScreen(
                             viewModel = authViewModel,
                             onResetOnboarding = {
@@ -127,9 +129,17 @@ fun AuthScreen(
 
     val credentialManager = remember { CredentialManager.create(context) }
 
-    LaunchedEffect(authState.isSignedIn, authState.isEmailVerified) {
-        if (authState.isSignedIn && authState.isEmailVerified) {
-            val intent = Intent(context, MainMenuActivity::class.java)
+    LaunchedEffect(authState.navigationDestination) {
+        authState.navigationDestination?.let { destination ->
+            viewModel.clearNavigationDestination()
+
+            val intent = when (destination) {
+                NavigationDestination.USERNAME_SETUP -> Intent(context, UsernameSetupActivity::class.java)
+                NavigationDestination.HEALTH_PROFILE -> Intent(context, HealthProfileActivity::class.java)
+                NavigationDestination.MAIN_MENU -> Intent(context, MainMenuActivity::class.java)
+            }
+
+            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             context.startActivity(intent)
             (context as? ComponentActivity)?.finish()
         }
@@ -784,7 +794,9 @@ private fun EmailVerificationDialog(
                             Text("Resend")
                         }
                         Button(
-                            onClick = onReload,
+                            onClick = {
+                                onReload()
+                            },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(8.dp)
                         ) {
