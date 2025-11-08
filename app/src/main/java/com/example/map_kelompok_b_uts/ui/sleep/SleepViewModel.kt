@@ -1,21 +1,27 @@
 package com.example.map_kelompok_b_uts.ui.sleep
 
+import android.app.Application
 import android.util.Log
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.map_kelompok_b_uts.data.model.NotificationPreferences
 import com.example.map_kelompok_b_uts.data.model.SleepQuality
 import com.example.map_kelompok_b_uts.data.model.SleepSchedule
 import com.example.map_kelompok_b_uts.data.model.SleepStatus
+import com.example.map_kelompok_b_uts.data.repo.NotificationPreferencesRepository
 import com.example.map_kelompok_b_uts.data.repo.SleepRepository
+import com.example.map_kelompok_b_uts.notifications.SleepNotificationScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.threeten.bp.LocalDateTime
 
-class SleepViewModel : ViewModel() {
+class SleepViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = SleepRepository()
+    private val notificationRepository = NotificationPreferencesRepository()
+    private val notificationScheduler = SleepNotificationScheduler(application)
 
     private val _sleepQuality = MutableStateFlow(
         SleepQuality(
@@ -29,6 +35,9 @@ class SleepViewModel : ViewModel() {
 
     private val _sleepSchedules = MutableStateFlow<List<SleepSchedule>>(emptyList())
     val sleepSchedules: StateFlow<List<SleepSchedule>> = _sleepSchedules.asStateFlow()
+
+    private val _notificationPreferences = MutableStateFlow(NotificationPreferences())
+    val notificationPreferences: StateFlow<NotificationPreferences> = _notificationPreferences.asStateFlow()
 
     private val _activeSleepSessionId = MutableStateFlow<String?>(null)
 
@@ -44,6 +53,7 @@ class SleepViewModel : ViewModel() {
     init {
         observeSleepSchedules()
         observeSleepQuality()
+        observeNotificationPreferences()
     }
 
     private fun observeSleepSchedules() {
@@ -51,6 +61,7 @@ class SleepViewModel : ViewModel() {
             repository.getSleepSchedules().collect { result ->
                 result.onSuccess { schedules ->
                     _sleepSchedules.value = schedules
+                    rescheduleNotifications()
                 }.onFailure { error ->
                     _errorMessage.value = "Failed to load schedules: ${error.message}"
                     Log.e("SleepViewModel", "Error loading schedules", error)
@@ -67,6 +78,20 @@ class SleepViewModel : ViewModel() {
                 }.onFailure { error ->
                     _errorMessage.value = "Failed to load sleep quality: ${error.message}"
                     Log.e("SleepViewModel", "Error loading sleep quality", error)
+                }
+            }
+        }
+    }
+
+    private fun observeNotificationPreferences() {
+        viewModelScope.launch {
+            notificationRepository.getNotificationPreferences().collect { result ->
+                result.onSuccess { preferences ->
+                    _notificationPreferences.value = preferences
+                    rescheduleNotifications()
+                }.onFailure { error ->
+                    _errorMessage.value = "Failed to load notification preferences: ${error.message}"
+                    Log.e("SleepViewModel", "Error loading notification preferences", error)
                 }
             }
         }
@@ -154,12 +179,35 @@ class SleepViewModel : ViewModel() {
         viewModelScope.launch {
             _isLoading.value = true
             repository.deleteSleepSchedule(scheduleId).onSuccess {
+                notificationScheduler.cancelNotification(scheduleId)
                 Log.d("SleepViewModel", "Schedule deleted successfully")
             }.onFailure { error ->
                 _errorMessage.value = "Failed to delete schedule: ${error.message}"
                 Log.e("SleepViewModel", "Error deleting schedule", error)
             }
             _isLoading.value = false
+        }
+    }
+
+    fun updateNotificationPreferences(preferences: NotificationPreferences) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            notificationRepository.updateNotificationPreferences(preferences).onSuccess {
+                Log.d("SleepViewModel", "Notification preferences updated successfully")
+                rescheduleNotifications()
+            }.onFailure { error ->
+                _errorMessage.value = "Failed to update notification preferences: ${error.message}"
+                Log.e("SleepViewModel", "Error updating notification preferences", error)
+            }
+            _isLoading.value = false
+        }
+    }
+
+    private fun rescheduleNotifications() {
+        val schedules = _sleepSchedules.value
+        val preferences = _notificationPreferences.value
+        if (schedules.isNotEmpty()) {
+            notificationScheduler.scheduleNotifications(schedules, preferences)
         }
     }
 

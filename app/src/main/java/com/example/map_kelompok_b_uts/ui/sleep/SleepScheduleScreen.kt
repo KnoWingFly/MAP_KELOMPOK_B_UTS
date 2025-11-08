@@ -47,9 +47,11 @@ fun SleepScheduleScreen(
     val schedules by viewModel.sleepSchedules.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
+    val notificationPreferences by viewModel.notificationPreferences.collectAsState()
 
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var showDeleteConfirmation by remember { mutableStateOf<String?>(null) }
+    var showNotificationSettings by remember { mutableStateOf(false) }
 
     val filteredSchedules by remember(selectedDate, schedules) {
         derivedStateOf {
@@ -75,6 +77,21 @@ fun SleepScheduleScreen(
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showNotificationSettings = true }) {
+                        Icon(
+                            imageVector = if (notificationPreferences.isEnabled)
+                                Icons.Default.Notifications
+                            else
+                                Icons.Default.NotificationsOff,
+                            contentDescription = "Notification Settings",
+                            tint = if (notificationPreferences.isEnabled)
+                                MaterialTheme.colorScheme.primary
+                            else
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -151,6 +168,16 @@ fun SleepScheduleScreen(
                 }
             }
         }
+    }
+
+    if (showNotificationSettings) {
+        NotificationSettingsDialog(
+            currentPreferences = notificationPreferences,
+            onDismiss = { showNotificationSettings = false },
+            onSave = { preferences ->
+                viewModel.updateNotificationPreferences(preferences)
+            }
+        )
     }
 
     showDeleteConfirmation?.let { scheduleId ->
