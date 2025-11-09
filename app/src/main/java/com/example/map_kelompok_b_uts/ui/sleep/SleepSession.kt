@@ -1,24 +1,31 @@
 package com.example.map_kelompok_b_uts.ui.sleep
 
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.map_kelompok_b_uts.R
+import com.example.map_kelompok_b_uts.sensors.SensorSnapshot
 import kotlinx.coroutines.delay
 import org.threeten.bp.LocalDateTime
 import org.threeten.bp.format.DateTimeFormatter
@@ -29,9 +36,12 @@ import java.util.*
 fun SleepSessionScreen(
     scheduleId: String,
     sleepStartTime: LocalDateTime,
+    currentSensorData: SensorSnapshot?,
+    sensorHistory: List<SensorSnapshot>,
     onWakeUp: (Long) -> Unit
 ) {
     var currentTime by remember(sleepStartTime) { mutableStateOf(LocalDateTime.now()) }
+    var showDetails by remember { mutableStateOf(false) }
 
     LaunchedEffect(sleepStartTime) {
         while (true) {
@@ -52,9 +62,9 @@ fun SleepSessionScreen(
             .background(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF5DADE2),
-                        Color(0xFF85C1E9),
-                        Color(0xFFAED6F1)
+                        Color(0xFF1A237E),
+                        Color(0xFF283593),
+                        Color(0xFF3949AB)
                     )
                 )
             )
@@ -62,107 +72,461 @@ fun SleepSessionScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(top = 32.dp)
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = formatCurrentTime(currentTime),
+                fontSize = 48.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+            Text(
+                text = formatCurrentDate(currentTime),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color.White.copy(alpha = 0.7f)
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = Color.White.copy(alpha = 0.15f),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = formatCurrentTime(currentTime),
-                    fontSize = 56.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1C2833)
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Sleep Duration",
+                            fontSize = 14.sp,
+                            color = Color.White.copy(alpha = 0.7f)
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Bedtime,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "${hours}h ${minutes}m",
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CurrentSensorCard(
+                    title = "Movement",
+                    value = currentSensorData?.movementIntensity ?: 0f,
+                    maxValue = 10f,
+                    icon = Icons.Default.Vibration,
+                    color = Color(0xFF2196F3),
+                    modifier = Modifier.weight(1f)
                 )
-                Text(
-                    text = formatCurrentDate(currentTime),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF34495E)
+
+                CurrentSensorCard(
+                    title = "Sound",
+                    value = currentSensorData?.soundLevel ?: 0f,
+                    maxValue = 100f,
+                    icon = Icons.Default.Mic,
+                    color = Color(0xFFFF9800),
+                    modifier = Modifier.weight(1f)
                 )
             }
 
-            Image(
-                painter = painterResource(id = R.drawable.sleepsession),
-                contentDescription = "Sleep session illustration",
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(300.dp),
-                contentScale = ContentScale.Crop
-            )
+            Spacer(modifier = Modifier.height(16.dp))
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(bottom = 16.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(bottom = 24.dp)
+                Text(
+                    text = "Real-time Activity",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                TextButton(
+                    onClick = { showDetails = !showDetails }
                 ) {
                     Text(
-                        text = "Good night!",
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1C2833)
-                    )
-                    Text(
-                        text = "Sweet dreams await you",
-                        fontSize = 18.sp,
-                        color = Color(0xFF34495E),
-                        modifier = Modifier.padding(top = 8.dp)
+                        text = if (showDetails) "Hide" else "Show Details",
+                        color = Color.White.copy(alpha = 0.9f)
                     )
                 }
+            }
 
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (sensorHistory.isNotEmpty()) {
+                RealTimeGraph(
+                    sensorHistory = sensorHistory,
+                    showDetails = showDetails
+                )
+            } else {
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.padding(bottom = 32.dp)
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White.copy(alpha = 0.1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Box(
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Bedtime,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Text(
+                                text = "Collecting first snapshot...",
+                                color = Color.White.copy(alpha = 0.7f),
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                text = "Please wait a moment",
+                                color = Color.White.copy(alpha = 0.5f),
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
+                text = "Good night!",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+            Text(
+                text = "Sweet dreams await you",
+                fontSize = 16.sp,
+                color = Color.White.copy(alpha = 0.7f),
+                modifier = Modifier.padding(top = 4.dp)
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Button(
+                onClick = { onWakeUp(elapsedMinutes) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp),
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFFB74D)
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.WbSunny,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = Color.White
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "Tap to Wake Up",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun CurrentSensorCard(
+    title: String,
+    value: Float,
+    maxValue: Float,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val animatedValue by animateFloatAsState(
+        targetValue = value,
+        animationSpec = tween(300),
+        label = "sensor_value"
+    )
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White.copy(alpha = 0.15f),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(28.dp)
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = title,
+                fontSize = 12.sp,
+                color = Color.White.copy(alpha = 0.7f)
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = String.format("%.1f", animatedValue),
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            LinearProgressIndicator(
+                progress = { (animatedValue / maxValue).coerceIn(0f, 1f) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp),
+                color = color,
+                trackColor = Color.White.copy(alpha = 0.2f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun RealTimeGraph(
+    sensorHistory: List<SensorSnapshot>,
+    showDetails: Boolean
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White.copy(alpha = 0.15f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (showDetails) 300.dp else 200.dp)
+            ) {
+                val width = size.width
+                val height = size.height
+                val padding = 40f
+
+                val graphWidth = width - padding * 2
+                val graphHeight = height - padding * 2
+
+                drawLine(
+                    color = Color.White.copy(alpha = 0.3f),
+                    start = Offset(padding, padding),
+                    end = Offset(padding, height - padding),
+                    strokeWidth = 2f
+                )
+
+                drawLine(
+                    color = Color.White.copy(alpha = 0.3f),
+                    start = Offset(padding, height - padding),
+                    end = Offset(width - padding, height - padding),
+                    strokeWidth = 2f
+                )
+
+                if (sensorHistory.isNotEmpty()) {
+                    val maxPoints = 30
+                    val displayHistory = if (sensorHistory.size > maxPoints) {
+                        sensorHistory.takeLast(maxPoints)
+                    } else {
+                        sensorHistory
+                    }
+
+                    val movementPoints = mutableListOf<Offset>()
+                    val soundPoints = mutableListOf<Offset>()
+
+                    displayHistory.forEachIndexed { index, snapshot ->
+                        val x = padding + (index.toFloat() / (displayHistory.size - 1).coerceAtLeast(1)) * graphWidth
+
+                        val movementY = height - padding - (snapshot.movementIntensity / 10f) * graphHeight
+                        movementPoints.add(Offset(x, movementY.coerceIn(padding, height - padding)))
+
+                        val soundY = height - padding - (snapshot.soundLevel / 100f) * graphHeight
+                        soundPoints.add(Offset(x, soundY.coerceIn(padding, height - padding)))
+                    }
+
+                    val movementPath = Path().apply {
+                        if (movementPoints.isNotEmpty()) {
+                            moveTo(movementPoints[0].x, movementPoints[0].y)
+                            for (i in 1 until movementPoints.size) {
+                                lineTo(movementPoints[i].x, movementPoints[i].y)
+                            }
+                        }
+                    }
+
+                    val soundPath = Path().apply {
+                        if (soundPoints.isNotEmpty()) {
+                            moveTo(soundPoints[0].x, soundPoints[0].y)
+                            for (i in 1 until soundPoints.size) {
+                                lineTo(soundPoints[i].x, soundPoints[i].y)
+                            }
+                        }
+                    }
+
+                    drawPath(
+                        path = movementPath,
+                        color = Color(0xFF2196F3),
+                        style = Stroke(width = 3f)
+                    )
+
+                    drawPath(
+                        path = soundPath,
+                        color = Color(0xFFFF9800),
+                        style = Stroke(width = 3f)
+                    )
+
+                    movementPoints.forEach { point ->
+                        drawCircle(
+                            color = Color(0xFF2196F3),
+                            radius = 4f,
+                            center = point
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
+                    }
+
+                    soundPoints.forEach { point ->
+                        drawCircle(
+                            color = Color(0xFFFF9800),
+                            radius = 4f,
+                            center = point
+                        )
+                    }
+
+                    if (showDetails) {
+                        displayHistory.forEachIndexed { index, snapshot ->
+                            val x = padding + (index.toFloat() / (displayHistory.size - 1).coerceAtLeast(1)) * graphWidth
+
+                            if (snapshot.movementIntensity > 3f || snapshot.soundLevel > 30f) {
+                                drawLine(
+                                    color = Color.Red.copy(alpha = 0.5f),
+                                    start = Offset(x, padding),
+                                    end = Offset(x, height - padding),
+                                    strokeWidth = 2f
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                GraphLegend("Movement", Color(0xFF2196F3))
+                GraphLegend("Sound", Color(0xFFFF9800))
+                if (showDetails) {
+                    GraphLegend("Alert", Color.Red)
+                }
+            }
+
+            if (showDetails && sensorHistory.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+
+                val latest = sensorHistory.lastOrNull()
+                latest?.let {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Color.White.copy(alpha = 0.1f),
+                                RoundedCornerShape(8.dp)
+                            )
+                            .padding(12.dp)
+                    ) {
                         Text(
-                            text = "${hours}h ${minutes}m",
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
+                            text = "Latest Reading:",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White.copy(alpha = 0.9f)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Movement: %.2f | Sound: %.1f dB".format(
+                                it.movementIntensity,
+                                it.soundLevel
+                            ),
+                            fontSize = 11.sp,
+                            color = Color.White.copy(alpha = 0.7f)
+                        )
+                        Text(
+                            text = "Total Snapshots: ${sensorHistory.size}",
+                            fontSize = 11.sp,
+                            color = Color.White.copy(alpha = 0.7f)
                         )
                     }
                 }
-
-                Button(
-                    onClick = { onWakeUp(elapsedMinutes) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(64.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.WbSunny,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "Tap to Wake Up",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
             }
         }
+    }
+}
+
+@Composable
+private fun GraphLegend(
+    label: String,
+    color: Color
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(12.dp)
+                .background(color, RoundedCornerShape(2.dp))
+        )
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = Color.White.copy(alpha = 0.9f)
+        )
     }
 }
 

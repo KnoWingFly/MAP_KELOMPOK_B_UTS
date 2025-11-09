@@ -33,6 +33,7 @@ import com.example.map_kelompok_b_uts.ui.settings.SettingsScreen
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 import com.example.map_kelompok_b_uts.ui.wellness.WellnessNavigationWrapper
 import com.example.map_kelompok_b_uts.notifications.SleepSessionService
+import com.example.map_kelompok_b_uts.utils.PermissionHandler
 import com.jakewharton.threetenabp.AndroidThreeTen
 import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.dp
@@ -216,6 +217,24 @@ class MainMenuActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+
+        PermissionHandler.handlePermissionResult(
+            requestCode, permissions, grantResults,
+            onAllGranted = {
+                Log.d("MainMenuActivity", "Sleep tracking permissions granted")
+            },
+            onDenied = {
+                Log.w("MainMenuActivity", "Sleep tracking permissions denied")
+            }
+        )
+    }
 }
 
 @Composable
@@ -240,6 +259,7 @@ fun MainMenuContent(
 
     val context = LocalContext.current
     val sleepStartTime by sleepViewModel.sleepStartTime.collectAsState()
+    val sleepHistory by sleepViewModel.sleepHistory.collectAsState()
 
     var hasNavigatedToSession by remember { mutableStateOf(false) }
     var initialNavigationDone by remember { mutableStateOf(false) }
@@ -257,7 +277,7 @@ fun MainMenuContent(
             if (pendingWakeUpDuration != null && pendingWakeUpDuration > 0) {
                 Log.d("MainMenuContent", "Navigating to results from wake up: $pendingWakeUpDuration minutes")
                 sleepViewModel.endSleepSession(pendingWakeUpDuration)
-                navController.navigate(Screen.WellnessSleep.route + "/results/$pendingWakeUpDuration") {
+                navController.navigate(Screen.WellnessSleep.route + "/results") {
                     popUpTo(Screen.Dashboard.route) {
                         inclusive = false
                     }
@@ -289,7 +309,7 @@ fun MainMenuContent(
         currentRoute == Screen.Wellness.route -> !isSleepSessionActive
         currentRoute == Screen.FaceDetection.route -> !isCameraActive
         currentRoute?.contains("/session/") == true -> false
-        currentRoute?.contains("/results/") == true -> false
+        currentRoute?.contains("/results") == true -> false
         currentRoute == Screen.Settings.route -> false
         currentRoute == Screen.About.route -> false
         currentRoute?.startsWith("wellness/") == true -> true
@@ -382,6 +402,17 @@ fun MainMenuContent(
             }
 
             composable(Screen.WellnessSleep.route) {
+                val activity = context as? ComponentActivity
+                var permissionsGranted by remember {
+                    mutableStateOf(PermissionHandler.checkPermissions(context))
+                }
+
+                LaunchedEffect(Unit) {
+                    if (!permissionsGranted && activity != null) {
+                        PermissionHandler.requestPermissions(activity)
+                    }
+                }
+
                 com.example.map_kelompok_b_uts.ui.sleep.SleepQualityScreen(
                     onBackClick = {
                         navController.popBackStack()
@@ -402,8 +433,16 @@ fun MainMenuContent(
                         navController.navigate(Screen.WellnessSleep.route + "/add_schedule")
                     },
                     onStartSleepClick = { scheduleId ->
-                        sleepViewModel.startSleepSession(scheduleId)
-                        navController.navigate(Screen.WellnessSleep.route + "/session/$scheduleId")
+                        val permissionsGranted = PermissionHandler.checkPermissions(context)
+                        if (permissionsGranted) {
+                            sleepViewModel.startSleepSession(scheduleId)
+                            navController.navigate(Screen.WellnessSleep.route + "/session/$scheduleId")
+                        } else {
+                            val activity = context as? ComponentActivity
+                            activity?.let {
+                                PermissionHandler.requestPermissions(it)
+                            }
+                        }
                     },
                     viewModel = sleepViewModel
                 )
@@ -423,14 +462,18 @@ fun MainMenuContent(
 
             composable(Screen.WellnessSleep.route + "/session/{scheduleId}") { backStackEntry ->
                 val scheduleId = backStackEntry.arguments?.getString("scheduleId") ?: ""
+                val currentSensorData by sleepViewModel.currentSensorData.collectAsState()
+                val sensorHistory by sleepViewModel.sensorHistory.collectAsState()
 
                 sleepStartTime?.let { startTime ->
                     com.example.map_kelompok_b_uts.ui.sleep.SleepSessionScreen(
                         scheduleId = scheduleId,
                         sleepStartTime = startTime,
+                        currentSensorData = currentSensorData,
+                        sensorHistory = sensorHistory,
                         onWakeUp = { durationMinutes ->
                             sleepViewModel.endSleepSession(durationMinutes)
-                            navController.navigate(Screen.WellnessSleep.route + "/results/$durationMinutes") {
+                            navController.navigate(Screen.WellnessSleep.route + "/results") {
                                 popUpTo(Screen.Dashboard.route) {
                                     inclusive = false
                                 }
@@ -441,20 +484,38 @@ fun MainMenuContent(
                 }
             }
 
-            composable(Screen.WellnessSleep.route + "/results/{durationMinutes}") { backStackEntry ->
-                val durationMinutes = backStackEntry.arguments?.getString("durationMinutes")?.toLongOrNull() ?: 0L
+            composable(Screen.WellnessSleep.route + "/results") {
+                val latestHistory = sleepHistory.firstOrNull()
 
-                com.example.map_kelompok_b_uts.ui.sleep.SleepResultsScreen(
-                    sleepDurationMinutes = durationMinutes,
-                    onDismiss = {
-                        navController.navigate(Screen.Dashboard.route) {
-                            popUpTo(Screen.Dashboard.route) {
-                                inclusive = true
+                if (latestHistory != null) {
+                    com.example.map_kelompok_b_uts.ui.sleep.SleepResultsScreen(
+                        sleepHistory = latestHistory,
+                        onDismiss = {
+                            navController.navigate(Screen.Dashboard.route) {
+                                popUpTo(Screen.Dashboard.route) {
+                                    inclusive = true
+                                }
+                                launchSingleTop = true
                             }
-                            launchSingleTop = true
+                        }
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            CircularProgressIndicator()
+                            Text(
+                                text = "Processing sleep data...",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
                         }
                     }
-                )
+                }
             }
 
             composable(Screen.WellnessEnergy.route) {

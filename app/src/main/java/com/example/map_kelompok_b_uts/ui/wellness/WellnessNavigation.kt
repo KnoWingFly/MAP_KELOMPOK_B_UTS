@@ -1,9 +1,11 @@
 package com.example.map_kelompok_b_uts.ui.wellness
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -33,9 +35,7 @@ sealed class WellnessRoute(val route: String) {
         fun createRoute(scheduleId: String) = "sleep_session/$scheduleId"
     }
 
-    object SleepResults : WellnessRoute("sleep_results/{durationMinutes}") {
-        fun createRoute(durationMinutes: Long) = "sleep_results/$durationMinutes"
-    }
+    object SleepResults : WellnessRoute("sleep_results")
 }
 
 @Composable
@@ -47,6 +47,8 @@ fun WellnessNavHost(
     val sleepViewModel: SleepViewModel = viewModel()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+
+    val sleepHistory by sleepViewModel.sleepHistory.collectAsState()
 
     val safeBackHandler = rememberSafeBackHandler(
         navController = navController,
@@ -125,6 +127,26 @@ fun WellnessNavHost(
         }
 
         composable(WellnessRoute.SleepSchedule.route) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val activity = context as? android.app.Activity
+            var showPermissionDialog by remember { mutableStateOf(false) }
+            var pendingScheduleId by remember { mutableStateOf<String?>(null) }
+
+            if (showPermissionDialog) {
+                com.example.map_kelompok_b_uts.ui.components.SleepPermissionDialog(
+                    onRequestPermissions = {
+                        activity?.let {
+                            com.example.map_kelompok_b_uts.utils.PermissionHandler.requestPermissions(it)
+                        }
+                        showPermissionDialog = false
+                    },
+                    onDismiss = {
+                        showPermissionDialog = false
+                        pendingScheduleId = null
+                    }
+                )
+            }
+
             SleepScheduleScreen(
                 onBackClick = safeBackHandler,
                 onAddScheduleClick = {
@@ -133,9 +155,16 @@ fun WellnessNavHost(
                     }
                 },
                 onStartSleepClick = { scheduleId ->
-                    sleepViewModel.startSleepSession(scheduleId)
-                    navController.navigate(WellnessRoute.SleepSession.createRoute(scheduleId)) {
-                        launchSingleTop = true
+                    val permissionsGranted = com.example.map_kelompok_b_uts.utils.PermissionHandler.checkPermissions(context)
+
+                    if (permissionsGranted) {
+                        sleepViewModel.startSleepSession(scheduleId)
+                        navController.navigate(WellnessRoute.SleepSession.createRoute(scheduleId)) {
+                            launchSingleTop = true
+                        }
+                    } else {
+                        pendingScheduleId = scheduleId
+                        showPermissionDialog = true
                     }
                 },
                 viewModel = sleepViewModel
@@ -160,16 +189,18 @@ fun WellnessNavHost(
         ) { backStackEntry ->
             val scheduleId = backStackEntry.arguments?.getString("scheduleId") ?: ""
             val sleepStartTime by sleepViewModel.sleepStartTime.collectAsState()
+            val currentSensorData by sleepViewModel.currentSensorData.collectAsState()
+            val sensorHistory by sleepViewModel.sensorHistory.collectAsState()
 
             sleepStartTime?.let { startTime ->
                 SleepSessionScreen(
                     scheduleId = scheduleId,
                     sleepStartTime = startTime,
+                    currentSensorData = currentSensorData,
+                    sensorHistory = sensorHistory,
                     onWakeUp = { durationMinutes ->
                         sleepViewModel.endSleepSession(durationMinutes)
-                        navController.navigate(
-                            WellnessRoute.SleepResults.createRoute(durationMinutes)
-                        ) {
+                        navController.navigate(WellnessRoute.SleepResults.route) {
                             popUpTo(WellnessRoute.WellnessMain.route) {
                                 inclusive = false
                             }
@@ -180,23 +211,38 @@ fun WellnessNavHost(
             }
         }
 
-        composable(
-            route = WellnessRoute.SleepResults.route,
-            arguments = listOf(navArgument("durationMinutes") { type = NavType.LongType })
-        ) { backStackEntry ->
-            val durationMinutes = backStackEntry.arguments?.getLong("durationMinutes") ?: 0L
+        composable(route = WellnessRoute.SleepResults.route) {
+            val latestHistory = sleepHistory.firstOrNull()
 
-            SleepResultsScreen(
-                sleepDurationMinutes = durationMinutes,
-                onDismiss = {
-                    navController.navigate(WellnessRoute.WellnessMain.route) {
-                        popUpTo(WellnessRoute.WellnessMain.route) {
-                            inclusive = true
+            if (latestHistory != null) {
+                SleepResultsScreen(
+                    sleepHistory = latestHistory,
+                    onDismiss = {
+                        navController.navigate(WellnessRoute.WellnessMain.route) {
+                            popUpTo(WellnessRoute.WellnessMain.route) {
+                                inclusive = true
+                            }
+                            launchSingleTop = true
                         }
-                        launchSingleTop = true
+                    }
+                )
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        CircularProgressIndicator()
+                        Text(
+                            text = "Processing sleep data...",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                     }
                 }
-            )
+            }
         }
     }
 }

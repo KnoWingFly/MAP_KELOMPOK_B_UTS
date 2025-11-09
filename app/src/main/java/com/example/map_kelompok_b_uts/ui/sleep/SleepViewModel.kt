@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.map_kelompok_b_uts.data.model.NotificationPreferences
+import com.example.map_kelompok_b_uts.data.model.SleepHistory
 import com.example.map_kelompok_b_uts.data.model.SleepQuality
 import com.example.map_kelompok_b_uts.data.model.SleepSchedule
 import com.example.map_kelompok_b_uts.data.model.SleepStatus
@@ -12,6 +13,9 @@ import com.example.map_kelompok_b_uts.data.repo.NotificationPreferencesRepositor
 import com.example.map_kelompok_b_uts.data.repo.SleepRepository
 import com.example.map_kelompok_b_uts.notifications.SleepNotificationScheduler
 import com.example.map_kelompok_b_uts.notifications.SleepSessionService
+import com.example.map_kelompok_b_uts.sensors.SleepAnalyzer
+import com.example.map_kelompok_b_uts.sensors.SensorSnapshot
+import com.example.map_kelompok_b_uts.sensors.SensorTracker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +27,7 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = SleepRepository()
     private val notificationRepository = NotificationPreferencesRepository()
     private val notificationScheduler = SleepNotificationScheduler(application)
+    private val sensorTracker = SensorTracker(application)
 
     private val _sleepQuality = MutableStateFlow(
         SleepQuality(
@@ -37,6 +42,9 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
     private val _sleepSchedules = MutableStateFlow<List<SleepSchedule>>(emptyList())
     val sleepSchedules: StateFlow<List<SleepSchedule>> = _sleepSchedules.asStateFlow()
 
+    private val _sleepHistory = MutableStateFlow<List<SleepHistory>>(emptyList())
+    val sleepHistory: StateFlow<List<SleepHistory>> = _sleepHistory.asStateFlow()
+
     private val _notificationPreferences = MutableStateFlow(NotificationPreferences())
     val notificationPreferences: StateFlow<NotificationPreferences> = _notificationPreferences.asStateFlow()
 
@@ -44,6 +52,12 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _sleepStartTime = MutableStateFlow<LocalDateTime?>(null)
     val sleepStartTime: StateFlow<LocalDateTime?> = _sleepStartTime.asStateFlow()
+
+    private val _currentSensorData = MutableStateFlow<SensorSnapshot?>(null)
+    val currentSensorData: StateFlow<SensorSnapshot?> = _currentSensorData.asStateFlow()
+
+    private val _sensorHistory = MutableStateFlow<List<SensorSnapshot>>(emptyList())
+    val sensorHistory: StateFlow<List<SensorSnapshot>> = _sensorHistory.asStateFlow()
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
@@ -55,6 +69,7 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
         checkActiveSession()
         observeSleepSchedules()
         observeSleepQuality()
+        observeSleepHistory()
         observeNotificationPreferences()
     }
 
@@ -64,6 +79,7 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
             Log.d("SleepViewModel", "Restoring active session: ${activeSession.first} from ${activeSession.second}")
             _activeSleepSessionId.value = activeSession.first
             _sleepStartTime.value = activeSession.second
+            sensorTracker.startTracking(viewModelScope)
         } else {
             Log.d("SleepViewModel", "No active session found")
         }
@@ -96,6 +112,19 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun observeSleepHistory() {
+        viewModelScope.launch {
+            repository.getSleepHistory().collect { result ->
+                result.onSuccess { history ->
+                    _sleepHistory.value = history
+                }.onFailure { error ->
+                    _errorMessage.value = "Failed to load sleep history: ${error.message}"
+                    Log.e("SleepViewModel", "Error loading sleep history", error)
+                }
+            }
+        }
+    }
+
     private fun observeNotificationPreferences() {
         viewModelScope.launch {
             notificationRepository.getNotificationPreferences().collect { result ->
@@ -116,6 +145,7 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
             Log.d("SleepViewModel", "Session already active for schedule ID: $scheduleId, restoring state")
             _activeSleepSessionId.value = existingSession.first
             _sleepStartTime.value = existingSession.second
+            startObservingSensors()
             return
         }
 
@@ -124,41 +154,83 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
         _sleepStartTime.value = startTime
 
         SleepSessionService.startSession(getApplication(), scheduleId, startTime)
+        sensorTracker.startTracking(viewModelScope)
 
-        Log.d("SleepViewModel", "Starting sleep session for schedule ID: $scheduleId at $startTime")
+        startObservingSensors()
+
+        Log.d("SleepViewModel", "Started sleep session for schedule ID: $scheduleId at $startTime")
+    }
+
+    private fun startObservingSensors() {
+        viewModelScope.launch {
+            sensorTracker.getSnapshotsFlow().collect { snapshots ->
+                _sensorHistory.value = snapshots
+                if (snapshots.isNotEmpty()) {
+                    _currentSensorData.value = snapshots.last()
+                }
+            }
+        }
     }
 
     fun endSleepSession(durationMinutes: Long) {
-        val durationHours = durationMinutes / 60f
+        val startTime = _sleepStartTime.value ?: LocalDateTime.now().minusMinutes(durationMinutes)
+        val endTime = LocalDateTime.now()
 
-        val newScore = calculateSleepScore(durationHours)
+        val sensorSnapshots = sensorTracker.stopTracking()
+
+        _activeSleepSessionId.value = null
+        _sleepStartTime.value = null
+        _sensorHistory.value = emptyList()
+        _currentSensorData.value = null
+
+        val analysisResult = SleepAnalyzer.analyze(
+            totalMinutes = durationMinutes,
+            snapshots = sensorSnapshots,
+            userAverageSleepHours = _sleepQuality.value.lastNightHours
+        )
+
+        val sleepHistory = SleepHistory(
+            startTime = startTime,
+            endTime = endTime,
+            durationMinutes = analysisResult.totalMinutes,
+            remMinutes = analysisResult.remMinutes,
+            deepSleepMinutes = analysisResult.deepSleepMinutes,
+            lightSleepMinutes = analysisResult.lightSleepMinutes,
+            awakeMinutes = analysisResult.awakeMinutes,
+            efficiency = analysisResult.efficiency,
+            disturbances = analysisResult.disturbances,
+            sleepCycles = analysisResult.sleepCycles,
+            score = analysisResult.score,
+            category = analysisResult.category
+        )
+
+        val durationHours = durationMinutes / 60f
         val updatedQuality = _sleepQuality.value.copy(
             lastNightHours = durationHours,
-            score = newScore,
-            sleepStatus = when {
-                newScore >= 85 -> "Excellent"
-                newScore >= 70 -> "Good"
-                newScore >= 50 -> "Fair"
-                else -> "Poor"
-            }
+            score = analysisResult.score,
+            sleepStatus = analysisResult.category
         )
 
         viewModelScope.launch {
             _isLoading.value = true
+
+            repository.saveSleepHistory(sleepHistory).onFailure { error ->
+                _errorMessage.value = "Failed to save sleep history: ${error.message}"
+                Log.e("SleepViewModel", "Error saving sleep history", error)
+            }
+
             repository.updateSleepQuality(updatedQuality).onSuccess {
                 _sleepQuality.value = updatedQuality
-                Log.d("SleepViewModel", "Sleep session ended. Duration: ${durationHours}h, Score: $newScore")
+                Log.d("SleepViewModel", "Sleep session ended. Duration: ${durationHours}h, Score: ${analysisResult.score}")
             }.onFailure { error ->
-                _errorMessage.value = "Failed to save sleep session: ${error.message}"
-                Log.e("SleepViewModel", "Error saving sleep session", error)
+                _errorMessage.value = "Failed to update sleep quality: ${error.message}"
+                Log.e("SleepViewModel", "Error updating sleep quality", error)
             }
+
             _isLoading.value = false
         }
 
         SleepSessionService.stopSession(getApplication())
-
-        _activeSleepSessionId.value = null
-        _sleepStartTime.value = null
     }
 
     fun getSleepStatus(): SleepStatus {
@@ -240,5 +312,10 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearError() {
         _errorMessage.value = null
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        sensorTracker.stopTracking()
     }
 }

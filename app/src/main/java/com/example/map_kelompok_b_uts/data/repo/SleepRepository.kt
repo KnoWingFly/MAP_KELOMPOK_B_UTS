@@ -1,16 +1,19 @@
 package com.example.map_kelompok_b_uts.data.repo
 
 import android.util.Log
+import com.example.map_kelompok_b_uts.data.model.SleepHistory
 import com.example.map_kelompok_b_uts.data.model.SleepQuality
 import com.example.map_kelompok_b_uts.data.model.SleepSchedule
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import org.threeten.bp.LocalDate
+import org.threeten.bp.LocalDateTime
 import org.threeten.bp.LocalTime
 import org.threeten.bp.format.DateTimeFormatter
 
@@ -26,6 +29,9 @@ class SleepRepository {
 
     private fun getUserSleepQualityRef() =
         getUserId()?.let { db.collection("users").document(it).collection("sleepQuality").document("current") }
+
+    private fun getUserSleepHistoryRef() =
+        getUserId()?.let { db.collection("users").document(it).collection("sleepHistory") }
 
     fun getSleepSchedules(): Flow<Result<List<SleepSchedule>>> = callbackFlow {
         val userId = getUserId()
@@ -175,5 +181,81 @@ class SleepRepository {
             Log.e("SleepRepository", "Error updating sleep quality", e)
             Result.failure(e)
         }
+    }
+
+    suspend fun saveSleepHistory(history: SleepHistory): Result<Unit> {
+        return try {
+            val userId = getUserId() ?: return Result.failure(Exception("User not authenticated"))
+
+            val data = hashMapOf(
+                "startTime" to history.startTime.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                "endTime" to history.endTime.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                "durationMinutes" to history.durationMinutes,
+                "remMinutes" to history.remMinutes,
+                "deepSleepMinutes" to history.deepSleepMinutes,
+                "lightSleepMinutes" to history.lightSleepMinutes,
+                "awakeMinutes" to history.awakeMinutes,
+                "efficiency" to history.efficiency,
+                "disturbances" to history.disturbances,
+                "sleepCycles" to history.sleepCycles,
+                "score" to history.score,
+                "category" to history.category,
+                "timestamp" to history.timestamp.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+            )
+
+            getUserSleepHistoryRef()?.document(history.id)?.set(data)?.await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e("SleepRepository", "Error saving sleep history", e)
+            Result.failure(e)
+        }
+    }
+
+    fun getSleepHistory(limit: Int = 30): Flow<Result<List<SleepHistory>>> = callbackFlow {
+        val userId = getUserId()
+        if (userId == null) {
+            trySend(Result.failure(Exception("User not authenticated")))
+            close()
+            return@callbackFlow
+        }
+
+        val listener = getUserSleepHistoryRef()
+            ?.orderBy("timestamp", Query.Direction.DESCENDING)
+            ?.limit(limit.toLong())
+            ?.addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    trySend(Result.failure(error))
+                    return@addSnapshotListener
+                }
+
+                val history = snapshot?.documents?.mapNotNull { doc ->
+                    try {
+                        val data = doc.data ?: return@mapNotNull null
+                        SleepHistory(
+                            id = doc.id,
+                            startTime = LocalDateTime.parse(data["startTime"] as String, DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                            endTime = LocalDateTime.parse(data["endTime"] as String, DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                            durationMinutes = (data["durationMinutes"] as Long),
+                            remMinutes = (data["remMinutes"] as Long).toInt(),
+                            deepSleepMinutes = (data["deepSleepMinutes"] as Long).toInt(),
+                            lightSleepMinutes = (data["lightSleepMinutes"] as Long).toInt(),
+                            awakeMinutes = (data["awakeMinutes"] as Long).toInt(),
+                            efficiency = (data["efficiency"] as? Double)?.toFloat() ?: 0f,
+                            disturbances = (data["disturbances"] as Long).toInt(),
+                            sleepCycles = (data["sleepCycles"] as Long).toInt(),
+                            score = (data["score"] as Long).toInt(),
+                            category = data["category"] as String,
+                            timestamp = LocalDateTime.parse(data["timestamp"] as String, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                        )
+                    } catch (e: Exception) {
+                        Log.e("SleepRepository", "Error parsing sleep history", e)
+                        null
+                    }
+                } ?: emptyList()
+
+                trySend(Result.success(history))
+            }
+
+        awaitClose { listener?.remove() }
     }
 }
