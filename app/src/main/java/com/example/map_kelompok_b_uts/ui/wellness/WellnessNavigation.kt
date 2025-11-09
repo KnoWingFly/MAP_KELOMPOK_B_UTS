@@ -19,11 +19,6 @@ import com.example.map_kelompok_b_uts.ui.energy.EnergyTrackingScreen
 import com.example.map_kelompok_b_uts.ui.healthreminder.HealthReminderScreen
 import com.example.map_kelompok_b_uts.utils.rememberSafeBackHandler
 
-/*================================== Navigation Routes ================================== */
-
-/**
- * Defines all possible navigation destinations within the wellness feature.
- */
 sealed class WellnessRoute(val route: String) {
     object WellnessMain : WellnessRoute("wellness_main")
     object SleepQuality : WellnessRoute("sleep_quality")
@@ -43,11 +38,6 @@ sealed class WellnessRoute(val route: String) {
     }
 }
 
-/*================================== Navigation Host ================================== */
-
-/**
- * Sets up the navigation graph for the wellness section with safe back navigation.
- */
 @Composable
 fun WellnessNavHost(
     navController: NavHostController = rememberNavController(),
@@ -58,7 +48,6 @@ fun WellnessNavHost(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    // Create a safe back handler that prevents navigation beyond start destination
     val safeBackHandler = rememberSafeBackHandler(
         navController = navController,
         startDestination = WellnessRoute.WellnessMain.route
@@ -73,9 +62,6 @@ fun WellnessNavHost(
         navController = navController,
         startDestination = WellnessRoute.WellnessMain.route
     ) {
-        /**
-         * Main wellness hub - the root destination
-         */
         composable(WellnessRoute.WellnessMain.route) {
             WellnessScreen(
                 onGoalClick = { goal ->
@@ -97,21 +83,18 @@ fun WellnessNavHost(
             )
         }
 
-        /*================================== Health Reminder ================================== */
         composable(WellnessRoute.HealthReminder.route) {
             HealthReminderScreen(
                 onBackClick = safeBackHandler
             )
         }
 
-        /*================================== Hydration ================================== */
         composable(WellnessRoute.HydrationDetail.route) {
             HydrationDetailScreen(
                 onBackClick = safeBackHandler
             )
         }
 
-        /*================================== Energy ================================== */
         composable(WellnessRoute.EnergyLevel.route) {
             EnergyLevelScreen(
                 onBackClick = safeBackHandler,
@@ -129,7 +112,6 @@ fun WellnessNavHost(
             )
         }
 
-        /*================================== Sleep ================================== */
         composable(WellnessRoute.SleepQuality.route) {
             SleepQualityScreen(
                 onBackClick = safeBackHandler,
@@ -188,7 +170,7 @@ fun WellnessNavHost(
                         navController.navigate(
                             WellnessRoute.SleepResults.createRoute(durationMinutes)
                         ) {
-                            popUpTo(WellnessRoute.SleepSchedule.route) {
+                            popUpTo(WellnessRoute.WellnessMain.route) {
                                 inclusive = false
                             }
                             launchSingleTop = true
@@ -207,10 +189,9 @@ fun WellnessNavHost(
             SleepResultsScreen(
                 sleepDurationMinutes = durationMinutes,
                 onDismiss = {
-                    // Clear back stack and navigate to SleepQuality
-                    navController.navigate(WellnessRoute.SleepQuality.route) {
+                    navController.navigate(WellnessRoute.WellnessMain.route) {
                         popUpTo(WellnessRoute.WellnessMain.route) {
-                            inclusive = false
+                            inclusive = true
                         }
                         launchSingleTop = true
                     }
@@ -220,11 +201,6 @@ fun WellnessNavHost(
     }
 }
 
-/*================================== Navigation Wrapper ================================== */
-
-/**
- * Wrapper that creates and remembers the NavController
- */
 @Composable
 fun WellnessNavigationWrapper(
     onBackToMain: () -> Unit = {},

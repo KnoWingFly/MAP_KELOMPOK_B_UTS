@@ -11,6 +11,7 @@ import com.example.map_kelompok_b_uts.data.model.SleepStatus
 import com.example.map_kelompok_b_uts.data.repo.NotificationPreferencesRepository
 import com.example.map_kelompok_b_uts.data.repo.SleepRepository
 import com.example.map_kelompok_b_uts.notifications.SleepNotificationScheduler
+import com.example.map_kelompok_b_uts.notifications.SleepSessionService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,9 +52,21 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     init {
+        checkActiveSession()
         observeSleepSchedules()
         observeSleepQuality()
         observeNotificationPreferences()
+    }
+
+    private fun checkActiveSession() {
+        val activeSession = SleepSessionService.getActiveSession(getApplication())
+        if (activeSession != null) {
+            Log.d("SleepViewModel", "Restoring active session: ${activeSession.first} from ${activeSession.second}")
+            _activeSleepSessionId.value = activeSession.first
+            _sleepStartTime.value = activeSession.second
+        } else {
+            Log.d("SleepViewModel", "No active session found")
+        }
     }
 
     private fun observeSleepSchedules() {
@@ -98,9 +111,21 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startSleepSession(scheduleId: String) {
+        val existingSession = SleepSessionService.getActiveSession(getApplication())
+        if (existingSession != null && existingSession.first == scheduleId) {
+            Log.d("SleepViewModel", "Session already active for schedule ID: $scheduleId, restoring state")
+            _activeSleepSessionId.value = existingSession.first
+            _sleepStartTime.value = existingSession.second
+            return
+        }
+
+        val startTime = LocalDateTime.now()
         _activeSleepSessionId.value = scheduleId
-        _sleepStartTime.value = LocalDateTime.now()
-        Log.d("SleepViewModel", "Starting sleep session for schedule ID: $scheduleId at ${_sleepStartTime.value}")
+        _sleepStartTime.value = startTime
+
+        SleepSessionService.startSession(getApplication(), scheduleId, startTime)
+
+        Log.d("SleepViewModel", "Starting sleep session for schedule ID: $scheduleId at $startTime")
     }
 
     fun endSleepSession(durationMinutes: Long) {
@@ -129,6 +154,8 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
             }
             _isLoading.value = false
         }
+
+        SleepSessionService.stopSession(getApplication())
 
         _activeSleepSessionId.value = null
         _sleepStartTime.value = null
