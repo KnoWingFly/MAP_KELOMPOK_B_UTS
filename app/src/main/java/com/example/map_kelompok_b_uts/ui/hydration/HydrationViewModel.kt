@@ -2,153 +2,174 @@ package com.example.map_kelompok_b_uts.ui.hydration
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.map_kelompok_b_uts.data.model.HourlyIntake
-import com.example.map_kelompok_b_uts.data.model.HydrationData
-import com.example.map_kelompok_b_uts.data.model.HydrationSession
-import com.example.map_kelompok_b_uts.data.model.WeeklyChallenge
+import com.example.map_kelompok_b_uts.data.model.*
+import com.example.map_kelompok_b_uts.data.repository.HydrationRepository
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
-/*================================== Hydration ViewModel ================================== */
-
-/**
- * Manages UI state and business logic for the hydration tracking feature.
- */
 class HydrationViewModel : ViewModel() {
 
-    // Private mutable state for internal updates
+    private val repository = HydrationRepository()
+
     private val _hydrationData = MutableStateFlow(createInitialData())
-    // Public read-only state exposed to the UI
     val hydrationData: StateFlow<HydrationData> = _hydrationData.asStateFlow()
 
-    private val _weeklyChallenges = MutableStateFlow(createWeeklyChallenges())
+    private val _weeklyChallenges = MutableStateFlow<List<WeeklyChallenge>>(emptyList())
     val weeklyChallenges: StateFlow<List<WeeklyChallenge>> = _weeklyChallenges.asStateFlow()
 
-    private val _weeklyProgress = MutableStateFlow(23) // Mock progress
+    private val _weeklyProgress = MutableStateFlow(0)
     val weeklyProgress: StateFlow<Int> = _weeklyProgress.asStateFlow()
 
-    private val _hourlyData = MutableStateFlow(generateHourlyData())
+    private val _hourlyData = MutableStateFlow<List<HourlyIntake>>(emptyList())
     val hourlyData: StateFlow<List<HourlyIntake>> = _hourlyData.asStateFlow()
 
-    // Controls the water fill animation
     private val _isAnimating = MutableStateFlow(false)
     val isAnimating: StateFlow<Boolean> = _isAnimating.asStateFlow()
 
-    // Runs when the ViewModel is first created
+    private var targetCups = 15.5f
+
     init {
-        checkAndResetDaily()
+        loadInitialData()
+        observeTodaySessions()
     }
 
-    /**
-     * Adds a new water intake session and updates relevant states.
-     */
-    fun addWater(cups: Float) {
-        // Run this logic in a coroutine tied to the ViewModel's lifecycle
+    private fun loadInitialData() {
         viewModelScope.launch {
-            _isAnimating.value = true
+            try {
+                val settings = repository.getOrCreateHydrationSettings()
+                targetCups = settings.targetCups
 
-            val currentData = _hydrationData.value
-            val calendar = Calendar.getInstance()
-            val hour = calendar.get(Calendar.HOUR_OF_DAY)
+                _hydrationData.value = _hydrationData.value.copy(
+                    targetCups = targetCups
+                )
 
-            val newSession = HydrationSession(
-                timestamp = System.currentTimeMillis(),
-                cupsAdded = cups,
-                hour = hour
-            )
-
-            // Create new lists/values instead of modifying old ones (immutability)
-            val updatedSessions = currentData.sessions + newSession
-            val newCups = (currentData.currentCups + cups).coerceAtMost(currentData.targetCups)
-
-            _hydrationData.value = currentData.copy(
-                currentCups = newCups,
-                sessions = updatedSessions
-            )
-
-            updateHourlyData(hour, cups)
-
-            // Small delay to allow animation to be visible
-            delay(500)
-            _isAnimating.value = false
+                calculateWeeklyStats()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 
-    /*================================== Helper Functions ================================== */
-
-    /**
-     * Updates the aggregated water intake for a specific hour.
-     */
-    private fun updateHourlyData(hour: Int, cups: Float) {
-        // Create a modifiable copy to work with
-        val currentHourly = _hourlyData.value.toMutableList()
-        val existingIndex = currentHourly.indexOfFirst { it.hour == hour }
-
-        if (existingIndex != -1) {
-            // If entry for this hour exists, update it
-            currentHourly[existingIndex] = currentHourly[existingIndex].copy(
-                cups = currentHourly[existingIndex].cups + cups
-            )
-        } else {
-            // Otherwise, add a new entry
-            currentHourly.add(HourlyIntake(hour, cups))
+    private fun observeTodaySessions() {
+        viewModelScope.launch {
+            repository.observeTodaySessions()
+                .catch { e ->
+                    e.printStackTrace()
+                }
+                .collect { sessions ->
+                    updateDataFromSessions(sessions)
+                }
         }
-
-        _hourlyData.value = currentHourly.sortedBy { it.hour }
     }
 
-    /**
-     * Checks if the date has changed and resets daily data if needed.
-     */
-    private fun checkAndResetDaily() {
+    private fun updateDataFromSessions(sessions: List<HydrationSession>) {
+        val totalCups = sessions.sumOf { it.cupsAdded.toDouble() }.toFloat()
         val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val currentDate = dateFormat.format(Date())
 
-        if (_hydrationData.value.date != currentDate) {
-            _hydrationData.value = createInitialData()
-            _hourlyData.value = generateHourlyData()
-        }
-    }
-
-    /*================================== Initial/Dummy Data Generators ================================== */
-
-    /**
-     * Creates the initial state for daily hydration data.
-     */
-    private fun createInitialData(): HydrationData {
-        val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        val currentDate = dateFormat.format(Date())
-
-        return HydrationData(
+        _hydrationData.value = HydrationData(
             date = currentDate,
-            currentCups = 4.5f,
-            targetCups = 8f,
-            sessions = generateDummySessions()
+            currentCups = totalCups,
+            targetCups = targetCups,
+            sessions = sessions.sortedBy { it.timestamp }
         )
+
+        updateHourlyDataFromSessions(sessions)
     }
 
-    /**
-     * Generates sample session data for demonstration purposes.
-     */
-    private fun generateDummySessions(): List<HydrationSession> {
-        return listOf(
-            HydrationSession(System.currentTimeMillis() - 3600000 * 3, 1f, 8),
-            HydrationSession(System.currentTimeMillis() - 3600000 * 2, 1.5f, 10),
-            HydrationSession(System.currentTimeMillis() - 3600000, 1f, 12),
-            HydrationSession(System.currentTimeMillis() - 1800000, 1f, 13)
-        )
+    private fun updateHourlyDataFromSessions(sessions: List<HydrationSession>) {
+        val hourlyMap = mutableMapOf<Int, Float>()
+
+        sessions.forEach { session ->
+            hourlyMap[session.hour] = (hourlyMap[session.hour] ?: 0f) + session.cupsAdded
+        }
+
+        val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val hourlyList = (0..currentHour).map { hour ->
+            HourlyIntake(hour, hourlyMap[hour] ?: 0f)
+        }
+
+        _hourlyData.value = hourlyList
     }
 
-    /**
-     * Creates a list of weekly challenges and their completion status based on hardcoded progress.
-     */
-    private fun createWeeklyChallenges(): List<WeeklyChallenge> {
-        val daysCompletedThisWeek = 3
+    fun addWater(cups: Float) {
+        viewModelScope.launch {
+            try {
+                _isAnimating.value = true
+
+                val calendar = Calendar.getInstance()
+                val hour = calendar.get(Calendar.HOUR_OF_DAY)
+
+                val newSession = HydrationSession(
+                    timestamp = System.currentTimeMillis(),
+                    cupsAdded = cups,
+                    hour = hour
+                )
+
+                repository.addHydrationSession(newSession)
+
+                delay(500)
+                _isAnimating.value = false
+
+                calculateWeeklyStats()
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _isAnimating.value = false
+            }
+        }
+    }
+
+    private suspend fun calculateWeeklyStats() {
+        try {
+            val calendar = Calendar.getInstance()
+
+            val currentWeekEnd = calendar.time
+            calendar.set(Calendar.DAY_OF_WEEK, calendar.firstDayOfWeek)
+            calendar.set(Calendar.HOUR_OF_DAY, 0)
+            calendar.set(Calendar.MINUTE, 0)
+            calendar.set(Calendar.SECOND, 0)
+            calendar.set(Calendar.MILLISECOND, 0)
+            val currentWeekStart = calendar.time
+
+            calendar.add(Calendar.DAY_OF_YEAR, -7)
+            val lastWeekStart = calendar.time
+            calendar.add(Calendar.DAY_OF_YEAR, 6)
+            val lastWeekEnd = calendar.time
+
+            val currentWeekCups = repository.getTotalCupsForWeek(currentWeekStart, currentWeekEnd)
+            val lastWeekCups = repository.getTotalCupsForWeek(lastWeekStart, lastWeekEnd)
+
+            val progressPercentage = if (lastWeekCups > 0) {
+                val increase = currentWeekCups - lastWeekCups
+                ((increase / lastWeekCups) * 100).toInt()
+            } else if (currentWeekCups > 0) {
+                100
+            } else {
+                0
+            }
+
+            _weeklyProgress.value = progressPercentage
+
+            val currentWeekDays = calculateDaysMetTarget(currentWeekStart, currentWeekEnd)
+            _weeklyChallenges.value = createWeeklyChallenges(currentWeekDays)
+
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private suspend fun calculateDaysMetTarget(startDate: Date, endDate: Date): Int {
+        val sessionsMap = repository.getSessionsForDateRange(startDate, endDate)
+        return sessionsMap.count { (_, sessions) ->
+            val totalCups = sessions.sumOf { it.cupsAdded.toDouble() }.toFloat()
+            totalCups >= targetCups
+        }
+    }
+
+    private fun createWeeklyChallenges(daysCompletedThisWeek: Int): List<WeeklyChallenge> {
         val challengeLevels = listOf("Beginner", "Easy", "Medium", "Hard")
         val requirements = mapOf(
             "Beginner" to 2,
@@ -165,36 +186,15 @@ class HydrationViewModel : ViewModel() {
         }
     }
 
-    /**
-     * Generates initial hourly data for the chart.
-     */
-    private fun generateHourlyData(): List<HourlyIntake> {
-        return listOf(
-            HourlyIntake(8, 1f),
-            HourlyIntake(10, 1.5f),
-            HourlyIntake(12, 1f),
-            HourlyIntake(13, 1f),
-            HourlyIntake(15, 0f),
-            HourlyIntake(17, 0f)
+    private fun createInitialData(): HydrationData {
+        val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val currentDate = dateFormat.format(Date())
+
+        return HydrationData(
+            date = currentDate,
+            currentCups = 0f,
+            targetCups = 15.5f,
+            sessions = emptyList()
         )
     }
 }
-
-/*================================== More Explanation ================================== */
-/*
- * 1. ViewModel: Stores and manages UI-related data, surviving configuration changes like screen rotation.
- *
- * 2. viewModelScope: A coroutine scope tied to the ViewModel's lifecycle. Automatically cancelled when the ViewModel is cleared.
- *
- * 3. MutableStateFlow: An observable state-holder. Emits updates to observers (like the UI) when its value changes.
- *
- * 4. asStateFlow(): Creates a read-only StateFlow from a MutableStateFlow to prevent UI from directly changing the state.
- *
- * 5. init { ... }: An initializer block. Code inside runs once when an instance of the class is created.
- *
- * 6. launch: A coroutine builder that starts a new background task without blocking the main thread.
- *
- * 7. toMutableList(): Creates a new, modifiable list from a read-only one. Necessary for adding or changing items.
- *
- * 8. indexOfFirst { ... }: Finds the index of the first item in a list that matches a condition.
- */
