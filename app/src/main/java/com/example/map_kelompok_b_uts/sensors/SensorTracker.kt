@@ -39,7 +39,16 @@ class SensorTracker(context: Context) : SensorEventListener {
     private val snapshots = mutableListOf<SensorSnapshot>()
     private val _snapshotsFlow = MutableStateFlow<List<SensorSnapshot>>(emptyList())
     private var trackingJob: Job? = null
+    private var calibrationJob: Job? = null
     private var isTracking = false
+
+    private val _isCalibrating = MutableStateFlow(false)
+    val isCalibrating: StateFlow<Boolean> = _isCalibrating.asStateFlow()
+
+    private var ambientSoundBaseline = 0f
+    private val calibrationReadings = mutableListOf<Float>()
+    private val CALIBRATION_DURATION_MS = 60000L
+    private val CALIBRATION_INTERVAL_MS = 5000L
 
     private var lastAccelX = 0f
     private var lastAccelY = 0f
@@ -54,6 +63,9 @@ class SensorTracker(context: Context) : SensorEventListener {
         isTracking = true
         snapshots.clear()
         _snapshotsFlow.value = emptyList()
+        calibrationReadings.clear()
+        ambientSoundBaseline = 0f
+        _isCalibrating.value = true
 
         sensorManager.registerListener(
             this,
@@ -63,6 +75,34 @@ class SensorTracker(context: Context) : SensorEventListener {
 
         startAudioRecording()
 
+        calibrationJob = coroutineScope.launch {
+            val endTime = System.currentTimeMillis() + CALIBRATION_DURATION_MS
+            Log.d("SensorTracker", "Starting ambient sound calibration for 1 minute...")
+
+            while (System.currentTimeMillis() < endTime && isTracking) {
+                val soundLevel = getCurrentSoundLevel(isCalibrating = true)
+                if (soundLevel > 0) {
+                    calibrationReadings.add(soundLevel)
+                }
+                delay(CALIBRATION_INTERVAL_MS)
+            }
+
+            if (calibrationReadings.isNotEmpty()) {
+                ambientSoundBaseline = calibrationReadings.average().toFloat()
+            } else {
+                ambientSoundBaseline = 0f
+            }
+
+            _isCalibrating.value = false
+            Log.d("SensorTracker", "Calibration complete. Ambient baseline set to: $ambientSoundBaseline")
+
+            if (isTracking) {
+                startSnapshotCapture(coroutineScope)
+            }
+        }
+    }
+
+    private fun startSnapshotCapture(coroutineScope: CoroutineScope) {
         trackingJob = coroutineScope.launch {
             captureSnapshot()
 
@@ -71,14 +111,14 @@ class SensorTracker(context: Context) : SensorEventListener {
                 captureSnapshot()
             }
         }
-
-        Log.d("SensorTracker", "Started tracking sensors")
+        Log.d("SensorTracker", "Started snapshot capture")
     }
 
     fun stopTracking(): List<SensorSnapshot> {
         if (!isTracking) return snapshots.toList()
 
         isTracking = false
+        calibrationJob?.cancel()
         trackingJob?.cancel()
 
         sensorManager.unregisterListener(this)
@@ -134,19 +174,24 @@ class SensorTracker(context: Context) : SensorEventListener {
     }
 
     private fun captureSnapshot() {
-        val soundLevel = getCurrentSoundLevel()
+        val rawSoundLevel = getCurrentSoundLevel(isCalibrating = false)
+        val relativeSoundLevel = (rawSoundLevel - ambientSoundBaseline).coerceAtLeast(0f)
+
         val snapshot = SensorSnapshot(
             timestamp = LocalDateTime.now(),
             movementIntensity = currentMovementIntensity,
-            soundLevel = soundLevel
+            soundLevel = relativeSoundLevel
         )
         snapshots.add(snapshot)
         _snapshotsFlow.value = snapshots.toList()
 
-        Log.d("SensorTracker", "Snapshot: movement=${currentMovementIntensity}, sound=${soundLevel}")
+        Log.d("SensorTracker", "Snapshot: movement=${currentMovementIntensity}, " +
+                "raw_sound=${rawSoundLevel}, " +
+                "baseline=${ambientSoundBaseline}, " +
+                "rel_sound=${relativeSoundLevel}")
     }
 
-    private fun getCurrentSoundLevel(): Float {
+    private fun getCurrentSoundLevel(isCalibrating: Boolean): Float {
         val audioRecord = this.audioRecord ?: return 0f
 
         return try {
@@ -172,7 +217,9 @@ class SensorTracker(context: Context) : SensorEventListener {
 
                 val scaledDb = ((db + 96) / 96 * 100).coerceIn(0f, 100f)
 
-                Log.d("SensorTracker", "Audio: maxAmp=$maxAmplitude, normalized=$normalizedAmplitude, db=$db, scaled=$scaledDb")
+                if (!isCalibrating) {
+                    Log.d("SensorTracker", "Audio: maxAmp=$maxAmplitude, normalized=$normalizedAmplitude, db=$db, scaled=$scaledDb")
+                }
 
                 scaledDb
             } else {

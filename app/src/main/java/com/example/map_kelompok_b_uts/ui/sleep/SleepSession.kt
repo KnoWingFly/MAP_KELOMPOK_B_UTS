@@ -38,6 +38,7 @@ fun SleepSessionScreen(
     sleepStartTime: LocalDateTime,
     currentSensorData: SensorSnapshot?,
     sensorHistory: List<SensorSnapshot>,
+    isCalibrating: Boolean,
     onWakeUp: (Long) -> Unit
 ) {
     var currentTime by remember(sleepStartTime) { mutableStateOf(LocalDateTime.now()) }
@@ -149,9 +150,9 @@ fun SleepSessionScreen(
                 )
 
                 CurrentSensorCard(
-                    title = "Sound",
+                    title = "Sound (Relative)",
                     value = currentSensorData?.soundLevel ?: 0f,
-                    maxValue = 100f,
+                    maxValue = 50f,
                     icon = Icons.Default.Mic,
                     color = Color(0xFFFF9800),
                     modifier = Modifier.weight(1f)
@@ -183,43 +184,15 @@ fun SleepSessionScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            if (sensorHistory.isNotEmpty()) {
+            if (isCalibrating) {
+                CalibrationLoadingBox()
+            } else if (sensorHistory.isNotEmpty()) {
                 RealTimeGraph(
                     sensorHistory = sensorHistory,
                     showDetails = showDetails
                 )
             } else {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White.copy(alpha = 0.1f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp)
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                color = Color.White,
-                                modifier = Modifier.size(32.dp)
-                            )
-                            Text(
-                                text = "Collecting first snapshot...",
-                                color = Color.White.copy(alpha = 0.7f),
-                                fontSize = 14.sp
-                            )
-                            Text(
-                                text = "Please wait a moment",
-                                color = Color.White.copy(alpha = 0.5f),
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-                }
+                CollectingSnapshotBox()
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -268,6 +241,77 @@ fun SleepSessionScreen(
         }
     }
 }
+
+@Composable
+private fun CalibrationLoadingBox() {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White.copy(alpha = 0.1f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(200.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    modifier = Modifier.size(32.dp)
+                )
+                Text(
+                    text = "Calibrating ambient sound...",
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 14.sp
+                )
+                Text(
+                    text = "Please be quiet for 1 minute",
+                    color = Color.White.copy(alpha = 0.5f),
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollectingSnapshotBox() {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White.copy(alpha = 0.1f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(200.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    modifier = Modifier.size(32.dp)
+                )
+                Text(
+                    text = "Collecting first snapshot...",
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 14.sp
+                )
+                Text(
+                    text = "Please wait a moment",
+                    color = Color.White.copy(alpha = 0.5f),
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
+}
+
 
 @Composable
 private fun CurrentSensorCard(
@@ -387,7 +431,7 @@ private fun RealTimeGraph(
                         val movementY = height - padding - (snapshot.movementIntensity / 10f) * graphHeight
                         movementPoints.add(Offset(x, movementY.coerceIn(padding, height - padding)))
 
-                        val soundY = height - padding - (snapshot.soundLevel / 100f) * graphHeight
+                        val soundY = height - padding - (snapshot.soundLevel / 50f) * graphHeight
                         soundPoints.add(Offset(x, soundY.coerceIn(padding, height - padding)))
                     }
 
@@ -441,7 +485,7 @@ private fun RealTimeGraph(
                         displayHistory.forEachIndexed { index, snapshot ->
                             val x = padding + (index.toFloat() / (displayHistory.size - 1).coerceAtLeast(1)) * graphWidth
 
-                            if (snapshot.movementIntensity > 3f || snapshot.soundLevel > 30f) {
+                            if (snapshot.movementIntensity > 3f || snapshot.soundLevel > 15f) {
                                 drawLine(
                                     color = Color.Red.copy(alpha = 0.5f),
                                     start = Offset(x, padding),
@@ -461,7 +505,7 @@ private fun RealTimeGraph(
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 GraphLegend("Movement", Color(0xFF2196F3))
-                GraphLegend("Sound", Color(0xFFFF9800))
+                GraphLegend("Sound (Rel)", Color(0xFFFF9800))
                 if (showDetails) {
                     GraphLegend("Alert", Color.Red)
                 }
@@ -489,7 +533,7 @@ private fun RealTimeGraph(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Movement: %.2f | Sound: %.1f dB".format(
+                            text = "Movement: %.2f | Sound: %.1f (Rel)".format(
                                 it.movementIntensity,
                                 it.soundLevel
                             ),

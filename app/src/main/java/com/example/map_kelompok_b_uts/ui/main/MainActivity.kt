@@ -390,6 +390,7 @@ fun MainMenuContent(
                     onNavigateToSleepSession = { isActive ->
                         isSleepSessionActive = isActive
                     }
+
                 )
             }
 
@@ -464,6 +465,7 @@ fun MainMenuContent(
                 val scheduleId = backStackEntry.arguments?.getString("scheduleId") ?: ""
                 val currentSensorData by sleepViewModel.currentSensorData.collectAsState()
                 val sensorHistory by sleepViewModel.sensorHistory.collectAsState()
+                val isCalibrating by sleepViewModel.isCalibrating.collectAsState()
 
                 sleepStartTime?.let { startTime ->
                     com.example.map_kelompok_b_uts.ui.sleep.SleepSessionScreen(
@@ -471,6 +473,7 @@ fun MainMenuContent(
                         sleepStartTime = startTime,
                         currentSensorData = currentSensorData,
                         sensorHistory = sensorHistory,
+                        isCalibrating = isCalibrating,
                         onWakeUp = { durationMinutes ->
                             sleepViewModel.endSleepSession(durationMinutes)
                             navController.navigate(Screen.WellnessSleep.route + "/results") {

@@ -65,12 +65,16 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _isCalibrating = MutableStateFlow(false)
+    val isCalibrating: StateFlow<Boolean> = _isCalibrating.asStateFlow()
+
     init {
         checkActiveSession()
         observeSleepSchedules()
         observeSleepQuality()
         observeSleepHistory()
         observeNotificationPreferences()
+        observeCalibrationStatus()
     }
 
     private fun checkActiveSession() {
@@ -135,6 +139,14 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
                     _errorMessage.value = "Failed to load notification preferences: ${error.message}"
                     Log.e("SleepViewModel", "Error loading notification preferences", error)
                 }
+            }
+        }
+    }
+
+    private fun observeCalibrationStatus() {
+        viewModelScope.launch {
+            sensorTracker.isCalibrating.collect {
+                _isCalibrating.value = it
             }
         }
     }

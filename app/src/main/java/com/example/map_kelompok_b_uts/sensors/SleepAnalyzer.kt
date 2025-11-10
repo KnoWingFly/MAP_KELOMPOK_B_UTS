@@ -20,8 +20,8 @@ object SleepAnalyzer {
 
     private const val MOVEMENT_THRESHOLD_AWAKE = 3.0f
     private const val MOVEMENT_THRESHOLD_LIGHT = 1.5f
-    private const val SOUND_THRESHOLD_AWAKE = 30f
-    private const val SOUND_THRESHOLD_ACTIVE = 15f
+    private const val SOUND_THRESHOLD_AWAKE = 15f
+    private const val SOUND_THRESHOLD_ACTIVE = 7f
 
     private const val CYCLE_DURATION_MINUTES = 90
 
@@ -106,7 +106,7 @@ object SleepAnalyzer {
                     SleepStage.AWAKE
                 }
 
-                snapshot.movementIntensity < 0.3f && snapshot.soundLevel < 5f -> {
+                snapshot.movementIntensity < 0.3f && snapshot.soundLevel < 2f -> {
                     SleepStage.DEEP
                 }
 
@@ -130,7 +130,7 @@ object SleepAnalyzer {
             val curr = snapshots[i]
 
             val movementSpike = curr.movementIntensity > prev.movementIntensity + 2.0f
-            val soundSpike = curr.soundLevel > prev.soundLevel + 20f
+            val soundSpike = curr.soundLevel > prev.soundLevel + 10f
 
             if (movementSpike || soundSpike) {
                 count++

@@ -191,6 +191,7 @@ fun WellnessNavHost(
             val sleepStartTime by sleepViewModel.sleepStartTime.collectAsState()
             val currentSensorData by sleepViewModel.currentSensorData.collectAsState()
             val sensorHistory by sleepViewModel.sensorHistory.collectAsState()
+            val isCalibrating by sleepViewModel.isCalibrating.collectAsState()
 
             sleepStartTime?.let { startTime ->
                 SleepSessionScreen(
@@ -198,6 +199,7 @@ fun WellnessNavHost(
                     sleepStartTime = startTime,
                     currentSensorData = currentSensorData,
                     sensorHistory = sensorHistory,
+                    isCalibrating = isCalibrating,
                     onWakeUp = { durationMinutes ->
                         sleepViewModel.endSleepSession(durationMinutes)
                         navController.navigate(WellnessRoute.SleepResults.route) {
