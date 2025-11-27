@@ -33,6 +33,7 @@ import com.example.map_kelompok_b_uts.ui.settings.SettingsScreen
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 import com.example.map_kelompok_b_uts.ui.wellness.WellnessNavigationWrapper
 import com.example.map_kelompok_b_uts.notifications.SleepSessionService
+import com.example.map_kelompok_b_uts.services.StepCounterService
 import com.example.map_kelompok_b_uts.utils.PermissionHandler
 import com.jakewharton.threetenabp.AndroidThreeTen
 import kotlinx.coroutines.delay
@@ -51,6 +52,8 @@ class MainMenuActivity : ComponentActivity() {
         Log.d("MainMenuActivity", "onCreate called")
 
         handleIntent(intent)
+
+        requestPermissionsAndStartService()
 
         setContent {
             var userSelectedDarkMode by remember { mutableStateOf<Boolean?>(null) }
@@ -218,6 +221,15 @@ class MainMenuActivity : ComponentActivity() {
         }
     }
 
+    private fun requestPermissionsAndStartService() {
+        if (!PermissionHandler.hasActivityRecognitionPermission(this) ||
+            !PermissionHandler.hasNotificationPermission(this)) {
+            PermissionHandler.requestActivityAndNotificationPermissions(this)
+        } else {
+            startStepCounterService()
+        }
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<String>,
@@ -226,14 +238,32 @@ class MainMenuActivity : ComponentActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
 
         PermissionHandler.handlePermissionResult(
-            requestCode, permissions, grantResults,
-            onAllGranted = {
+            requestCode = requestCode,
+            grantResults = grantResults,
+            onSleepTrackingGranted = {
                 Log.d("MainMenuActivity", "Sleep tracking permissions granted")
             },
-            onDenied = {
+            onSleepTrackingDenied = {
                 Log.w("MainMenuActivity", "Sleep tracking permissions denied")
+            },
+            onAllPermissionsGranted = {
+                Log.d("MainMenuActivity", "Activity/Notification permissions granted")
+                startStepCounterService()
+            },
+            onAllPermissionsDenied = {
+                Log.w("MainMenuActivity", "Activity/Notification permissions denied")
             }
         )
+    }
+
+    private fun startStepCounterService() {
+        if (!StepCounterService.isServiceRunning()) {
+            StepCounterService.startService(this)
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
     }
 }
 
@@ -405,12 +435,12 @@ fun MainMenuContent(
             composable(Screen.WellnessSleep.route) {
                 val activity = context as? ComponentActivity
                 var permissionsGranted by remember {
-                    mutableStateOf(PermissionHandler.checkPermissions(context))
+                    mutableStateOf(PermissionHandler.checkSleepTrackingPermissions(context))
                 }
 
                 LaunchedEffect(Unit) {
                     if (!permissionsGranted && activity != null) {
-                        PermissionHandler.requestPermissions(activity)
+                        PermissionHandler.requestSleepTrackingPermissions(activity)
                     }
                 }
 
@@ -434,14 +464,14 @@ fun MainMenuContent(
                         navController.navigate(Screen.WellnessSleep.route + "/add_schedule")
                     },
                     onStartSleepClick = { scheduleId ->
-                        val permissionsGranted = PermissionHandler.checkPermissions(context)
+                        val permissionsGranted = PermissionHandler.checkSleepTrackingPermissions(context)
                         if (permissionsGranted) {
                             sleepViewModel.startSleepSession(scheduleId)
                             navController.navigate(Screen.WellnessSleep.route + "/session/$scheduleId")
                         } else {
                             val activity = context as? ComponentActivity
                             activity?.let {
-                                PermissionHandler.requestPermissions(it)
+                                PermissionHandler.requestSleepTrackingPermissions(it)
                             }
                         }
                     },

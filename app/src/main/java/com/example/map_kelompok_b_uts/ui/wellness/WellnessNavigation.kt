@@ -136,7 +136,7 @@ fun WellnessNavHost(
                 com.example.map_kelompok_b_uts.ui.components.SleepPermissionDialog(
                     onRequestPermissions = {
                         activity?.let {
-                            com.example.map_kelompok_b_uts.utils.PermissionHandler.requestPermissions(it)
+                            com.example.map_kelompok_b_uts.utils.PermissionHandler.requestSleepTrackingPermissions(it)
                         }
                         showPermissionDialog = false
                     },
@@ -155,7 +155,7 @@ fun WellnessNavHost(
                     }
                 },
                 onStartSleepClick = { scheduleId ->
-                    val permissionsGranted = com.example.map_kelompok_b_uts.utils.PermissionHandler.checkPermissions(context)
+                    val permissionsGranted = com.example.map_kelompok_b_uts.utils.PermissionHandler.checkSleepTrackingPermissions(context)
 
                     if (permissionsGranted) {
                         sleepViewModel.startSleepSession(scheduleId)
