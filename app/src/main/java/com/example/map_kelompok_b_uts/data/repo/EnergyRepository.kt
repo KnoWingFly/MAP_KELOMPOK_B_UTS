@@ -3,12 +3,16 @@ package com.example.map_kelompok_b_uts.data.repo
 import android.util.Log
 import com.example.map_kelompok_b_uts.data.model.EnergyHistory
 import com.example.map_kelompok_b_uts.data.model.EnergyMetrics
+import com.example.map_kelompok_b_uts.services.StepCounterService
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -19,49 +23,56 @@ class EnergyRepository {
     private val firestore = FirebaseFirestore.getInstance()
     private val auth = FirebaseAuth.getInstance()
 
-    fun getCurrentMetrics(): Flow<EnergyMetrics> = callbackFlow {
+    // Using channelFlow to combine Firestore + Live Service Data
+    fun getCurrentMetrics(): Flow<EnergyMetrics> = channelFlow {
         val userId = auth.currentUser?.uid
 
-        Log.d("EnergyRepository", "getCurrentMetrics - userId: $userId")
-
         if (userId == null) {
-            Log.e("EnergyRepository", "User not logged in!")
-            val emptyMetrics = EnergyMetrics(
-                stepsCount = 0,
-                stepsGoal = 8000,
-                durationMinutes = 0,
-                durationSeconds = 0,
-                distanceKm = 0f,
-                caloriesKcal = 0,
-                timestamp = System.currentTimeMillis()
-            )
-            trySend(emptyMetrics)
-            close()
-            return@callbackFlow
+            send(EnergyMetrics(0, 8000, 0, 0, 0f, 0, System.currentTimeMillis()))
+            return@channelFlow
         }
 
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-        Log.d("EnergyRepository", "Listening to document: users/$userId/energyTracking/$today")
 
-        val listener = firestore.collection("users").document(userId)
+        // This variable holds the latest data from Firestore
+        var currentFirestoreMetrics = EnergyMetrics(
+            stepsCount = 0,
+            stepsGoal = 8000,
+            durationMinutes = 0,
+            durationSeconds = 0,
+            distanceKm = 0f,
+            caloriesKcal = 0,
+            timestamp = System.currentTimeMillis()
+        )
+
+        // 1. Launch a collector for LIVE Service updates (Instant Sync)
+        val liveJob = launch {
+            StepCounterService.liveSteps.collectLatest { liveSteps ->
+                if (StepCounterService.isServiceRunning() && liveSteps > currentFirestoreMetrics.stepsCount) {
+                    // If live steps are higher than database, use live data
+                    val updatedMetrics = currentFirestoreMetrics.copy(
+                        stepsCount = liveSteps,
+                        distanceKm = StepCounterService.liveDistance.value,
+                        caloriesKcal = StepCounterService.liveCalories.value
+                    )
+                    send(updatedMetrics)
+                }
+            }
+        }
+
+        // 2. Launch the standard Firestore Listener
+        val firestoreListener = firestore.collection("users").document(userId)
             .collection("energyTracking").document(today)
             .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    Log.e("EnergyRepository", "Error listening to metrics", error)
-                    return@addSnapshotListener
-                }
+                if (error != null) return@addSnapshotListener
 
                 if (snapshot != null && snapshot.exists()) {
-                    Log.d("EnergyRepository", "Document exists: ${snapshot.data}")
-
                     val stepsCount = snapshot.getLong("stepsCount")?.toInt() ?: 0
                     val durationSeconds = snapshot.getLong("durationSeconds")?.toInt() ?: 0
                     val distanceKm = snapshot.getDouble("distanceKm")?.toFloat() ?: 0f
                     val caloriesKcal = snapshot.getLong("caloriesKcal")?.toInt() ?: 0
 
-                    Log.d("EnergyRepository", "Parsed - steps: $stepsCount, duration: $durationSeconds, distance: $distanceKm, calories: $caloriesKcal")
-
-                    val metrics = EnergyMetrics(
+                    currentFirestoreMetrics = EnergyMetrics(
                         stepsCount = stepsCount,
                         stepsGoal = 8000,
                         durationMinutes = durationSeconds / 60,
@@ -70,25 +81,23 @@ class EnergyRepository {
                         caloriesKcal = caloriesKcal,
                         timestamp = snapshot.getLong("timestamp") ?: System.currentTimeMillis()
                     )
-                    trySend(metrics)
+
+                    // If the service is running and has higher data, don't overwrite with old Firestore data
+                    val liveSteps = StepCounterService.liveSteps.value
+                    if (StepCounterService.isServiceRunning() && liveSteps > stepsCount) {
+                        // Do nothing, let the live collector handle it
+                    } else {
+                        trySend(currentFirestoreMetrics)
+                    }
                 } else {
-                    Log.d("EnergyRepository", "Document does not exist for today")
-                    val emptyMetrics = EnergyMetrics(
-                        stepsCount = 0,
-                        stepsGoal = 8000,
-                        durationMinutes = 0,
-                        durationSeconds = 0,
-                        distanceKm = 0f,
-                        caloriesKcal = 0,
-                        timestamp = System.currentTimeMillis()
-                    )
-                    trySend(emptyMetrics)
+                    // No data for today yet
+                    trySend(currentFirestoreMetrics)
                 }
             }
 
         awaitClose {
-            Log.d("EnergyRepository", "Removing listener")
-            listener.remove()
+            firestoreListener.remove()
+            liveJob.cancel()
         }
     }
 
@@ -96,7 +105,6 @@ class EnergyRepository {
         val userId = auth.currentUser?.uid
 
         if (userId == null) {
-            Log.e("EnergyRepository", "User not logged in for history!")
             close()
             return@callbackFlow
         }
@@ -106,10 +114,7 @@ class EnergyRepository {
             .orderBy("timestamp", Query.Direction.DESCENDING)
             .limit(30)
             .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    Log.e("EnergyRepository", "Error listening to history", error)
-                    return@addSnapshotListener
-                }
+                if (error != null) return@addSnapshotListener
 
                 val historyList = mutableListOf<EnergyHistory>()
 
@@ -134,8 +139,6 @@ class EnergyRepository {
 
                     historyList.add(history)
                 }
-
-                Log.d("EnergyRepository", "History loaded: ${historyList.size} items")
                 trySend(historyList)
             }
 

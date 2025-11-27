@@ -24,6 +24,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -39,31 +41,36 @@ class StepCounterService : Service(), SensorEventListener {
     private val firestore = FirebaseFirestore.getInstance()
     private val auth = FirebaseAuth.getInstance()
 
-    private var initialStepCount = -1
-    private var previousStepCount = 0
-    private var currentDaySteps = 0
-    private var lastStepTime = 0L
+    private var currentDailySteps = 0
+    private var previousSensorValue: Float? = null
+
     private var activeMovementDuration = 0L
-    private var lastActiveTime = 0L
+    private var lastStepTime = 0L
     private var isMoving = false
 
     private var userHeight = 170f
     private var userWeight = 70f
-    private var userAge = 25
-    private var userGender = "male"
 
     private var showNotification = true
     private var lastSaveTime = 0L
+    private var isDataLoaded = false
 
     private var notificationListener: ListenerRegistration? = null
 
     private val CHANNEL_ID = "StepCounterChannel"
     private val NOTIFICATION_ID = 1001
     private val IDLE_THRESHOLD = 30000L
-    private val SAVE_INTERVAL = 60000L
+    private val SAVE_INTERVAL = 10000L // Save every 10 seconds
 
     companion object {
         private var isRunning = false
+
+        // --- LIVE DATA BRIDGE ---
+        // These allows the UI to see data INSTANTLY without waiting for Firestore
+        val liveSteps = MutableStateFlow(0)
+        val liveDistance = MutableStateFlow(0f)
+        val liveCalories = MutableStateFlow(0)
+        // ------------------------
 
         fun isServiceRunning(): Boolean = isRunning
 
@@ -86,7 +93,7 @@ class StepCounterService : Service(), SensorEventListener {
         isRunning = true
 
         createNotificationChannel()
-        startForeground(NOTIFICATION_ID, createNotification(0, 0f, 0))
+        startForeground(NOTIFICATION_ID, createMinimalNotification())
 
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         stepCounterSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
@@ -119,28 +126,29 @@ class StepCounterService : Service(), SensorEventListener {
     override fun onSensorChanged(event: SensorEvent?) {
         event?.let {
             if (it.sensor.type == Sensor.TYPE_STEP_COUNTER) {
-                val totalSteps = it.values[0].toInt()
+                val sensorValue = it.values[0]
 
-                if (initialStepCount == -1) {
-                    initialStepCount = totalSteps
-                    previousStepCount = totalSteps
+                if (previousSensorValue == null) {
+                    previousSensorValue = sensorValue
+                    return
                 }
 
-                val newSteps = totalSteps - previousStepCount
-                if (newSteps > 0) {
-                    currentDaySteps += newSteps
-                    previousStepCount = totalSteps
+                val diff = (sensorValue - previousSensorValue!!).toInt()
+                previousSensorValue = sensorValue
+
+                if (diff > 0 && isDataLoaded) {
+                    currentDailySteps += diff
                     lastStepTime = System.currentTimeMillis()
 
                     if (!isMoving) {
                         isMoving = true
-                        lastActiveTime = System.currentTimeMillis()
                     }
 
-                    updateNotification()
+                    // Update Notification AND Live Data Bridge
+                    updateNotificationAndLiveState(currentDailySteps)
 
                     if (System.currentTimeMillis() - lastSaveTime > SAVE_INTERVAL) {
-                        saveToFirestore()
+                        saveToFirestore(currentDailySteps)
                         lastSaveTime = System.currentTimeMillis()
                     }
                 }
@@ -154,16 +162,13 @@ class StepCounterService : Service(), SensorEventListener {
         serviceScope.launch {
             while (true) {
                 delay(1000)
-
                 val currentTime = System.currentTimeMillis()
+
                 if (isMoving) {
                     if (currentTime - lastStepTime > IDLE_THRESHOLD) {
                         isMoving = false
                     } else {
                         activeMovementDuration += 1000
-                        if (activeMovementDuration % 10000 == 0L) {
-                            updateNotification()
-                        }
                     }
                 }
             }
@@ -176,10 +181,9 @@ class StepCounterService : Service(), SensorEventListener {
 
             while (true) {
                 delay(60000)
-
                 val newDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
                 if (currentDate != newDate) {
-                    saveToFirestore()
+                    saveToFirestore(currentDailySteps)
                     resetDailyStats()
                     currentDate = newDate
                 }
@@ -188,16 +192,15 @@ class StepCounterService : Service(), SensorEventListener {
     }
 
     private fun resetDailyStats() {
-        previousStepCount = initialStepCount
-        currentDaySteps = 0
-        activeMovementDuration = 0
+        currentDailySteps = 0
+        activeMovementDuration = 0L
         isMoving = false
         lastSaveTime = 0L
+        updateNotificationAndLiveState(0)
     }
 
     private fun loadUserHealthProfile() {
         val userId = auth.currentUser?.uid ?: return
-
         firestore.collection("users").document(userId)
             .collection("health_data").document("profile")
             .get()
@@ -205,8 +208,6 @@ class StepCounterService : Service(), SensorEventListener {
                 if (document.exists()) {
                     userHeight = document.getDouble("height")?.toFloat() ?: 170f
                     userWeight = document.getDouble("weight")?.toFloat() ?: 70f
-                    userAge = document.getLong("age")?.toInt() ?: 25
-                    userGender = document.getString("gender") ?: "male"
                 }
             }
     }
@@ -220,30 +221,37 @@ class StepCounterService : Service(), SensorEventListener {
             .get()
             .addOnSuccessListener { document ->
                 if (document.exists()) {
-                    currentDaySteps = document.getLong("stepsCount")?.toInt() ?: 0
-                    activeMovementDuration = document.getLong("durationSeconds")?.toLong()?.times(1000) ?: 0L
+                    currentDailySteps = document.getLong("stepsCount")?.toInt() ?: 0
+                    val savedDuration = document.getLong("durationSeconds")?.toLong()?.times(1000) ?: 0L
+                    activeMovementDuration = savedDuration
+                } else {
+                    currentDailySteps = 0
+                    activeMovementDuration = 0L
                 }
+
+                isDataLoaded = true
+
+                // Initialize Live State with loaded data
+                updateNotificationAndLiveState(currentDailySteps)
+            }
+            .addOnFailureListener {
+                currentDailySteps = 0
+                isDataLoaded = true
+                updateNotificationAndLiveState(0)
             }
     }
 
     private fun observeNotificationPreference() {
         val userId = auth.currentUser?.uid ?: return
-
         notificationListener = firestore.collection("users").document(userId)
             .collection("settings").document("energyTracking")
             .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    return@addSnapshotListener
-                }
-
-                if (snapshot != null && snapshot.exists()) {
+                if (error == null && snapshot != null && snapshot.exists()) {
                     val newPreference = snapshot.getBoolean("showNotification") ?: true
-
                     if (showNotification != newPreference) {
                         showNotification = newPreference
-
                         if (showNotification) {
-                            updateNotification()
+                            updateNotificationAndLiveState(currentDailySteps)
                         } else {
                             hideNotification()
                         }
@@ -252,54 +260,56 @@ class StepCounterService : Service(), SensorEventListener {
             }
     }
 
-    private fun calculateDistance(): Float {
+    private fun calculateDistance(steps: Int): Float {
         val stepLengthCm = userHeight * 0.415f
         val stepLengthKm = stepLengthCm / 100000f
-        return currentDaySteps * stepLengthKm
+        return steps * stepLengthKm
     }
 
-    private fun calculateCalories(): Int {
-        val distance = calculateDistance()
-        val durationMinutes = activeMovementDuration / 60000f
-
+    private fun calculateCalories(steps: Int, durationMs: Long): Int {
+        val distance = calculateDistance(steps)
+        val durationMinutes = durationMs / 60000f
         val met = 3.5f
         val calories = (met * userWeight * durationMinutes) / 60f
-
         return calories.toInt()
     }
 
-    private fun updateNotification() {
-        if (!showNotification) {
+    private fun updateNotificationAndLiveState(steps: Int) {
+        val distance = calculateDistance(steps)
+        val calories = calculateCalories(steps, activeMovementDuration)
+
+        // 1. Update Live Variables (Instant UI Sync)
+        liveSteps.value = steps
+        liveDistance.value = distance
+        liveCalories.value = calories
+
+        // 2. Update Notification
+        if (showNotification) {
+            val notification = createNotification(steps, distance, calories)
+            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notificationManager.notify(NOTIFICATION_ID, notification)
+        } else {
             hideNotification()
-            return
         }
-
-        val distance = calculateDistance()
-        val calories = calculateCalories()
-
-        val notification = createNotification(currentDaySteps, distance, calories)
-        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        notificationManager.notify(NOTIFICATION_ID, notification)
     }
 
     private fun hideNotification() {
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.cancel(NOTIFICATION_ID)
-
         startForeground(NOTIFICATION_ID, createMinimalNotification())
     }
 
-    private fun saveToFirestore() {
+    private fun saveToFirestore(steps: Int) {
         val userId = auth.currentUser?.uid ?: return
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
         val timestamp = System.currentTimeMillis()
 
-        val distance = calculateDistance()
-        val calories = calculateCalories()
+        val distance = calculateDistance(steps)
+        val calories = calculateCalories(steps, activeMovementDuration)
         val durationSeconds = (activeMovementDuration / 1000).toInt()
 
         val data = hashMapOf(
-            "stepsCount" to currentDaySteps,
+            "stepsCount" to steps,
             "durationSeconds" to durationSeconds,
             "distanceKm" to distance,
             "caloriesKcal" to calories,
@@ -322,7 +332,6 @@ class StepCounterService : Service(), SensorEventListener {
                 description = "Shows your current step count"
                 setShowBadge(false)
             }
-
             val notificationManager = getSystemService(NotificationManager::class.java)
             notificationManager.createNotificationChannel(channel)
         }
@@ -331,10 +340,7 @@ class StepCounterService : Service(), SensorEventListener {
     private fun createNotification(steps: Int, distance: Float, calories: Int): Notification {
         val intent = packageManager.getLaunchIntentForPackage(packageName)
         val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE
+            this, 0, intent, PendingIntent.FLAG_IMMUTABLE
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
@@ -350,15 +356,12 @@ class StepCounterService : Service(), SensorEventListener {
     private fun createMinimalNotification(): Notification {
         val intent = packageManager.getLaunchIntentForPackage(packageName)
         val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE
+            this, 0, intent, PendingIntent.FLAG_IMMUTABLE
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Activity Tracking")
-            .setContentText("Tracking in background")
+            .setContentText("Initializing...")
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
@@ -370,9 +373,7 @@ class StepCounterService : Service(), SensorEventListener {
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
-
-        saveToFirestore()
-
+        saveToFirestore(currentDailySteps)
         notificationListener?.remove()
         sensorManager.unregisterListener(this)
         wakeLock?.release()
