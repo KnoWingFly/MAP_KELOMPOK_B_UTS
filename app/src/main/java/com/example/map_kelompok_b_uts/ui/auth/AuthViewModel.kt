@@ -13,8 +13,17 @@ data class AuthState(
     val errorMessage: String? = null,
     val isEmailVerified: Boolean = false,
     val rememberMe: Boolean = false,
-    val verificationMessage: String? = null
+    val verificationMessage: String? = null,
+    val needsUsername: Boolean = false,
+    val needsHealthProfile: Boolean = false,
+    val navigationDestination: NavigationDestination? = null
 )
+
+enum class NavigationDestination {
+    USERNAME_SETUP,
+    HEALTH_PROFILE,
+    MAIN_MENU
+}
 
 data class PasswordValidation(
     val password: String = "",
@@ -22,59 +31,120 @@ data class PasswordValidation(
 )
 
 open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
-
     private val _authState = MutableStateFlow(AuthState())
     open val authState: StateFlow<AuthState> = _authState.asStateFlow()
-
     private val _passwordValidation = MutableStateFlow(PasswordValidation())
     open val passwordValidation: StateFlow<PasswordValidation> = _passwordValidation.asStateFlow()
 
     init {
         checkCurrentUser()
-        observeRememberMe()
     }
 
     private fun checkCurrentUser() {
-        val currentUser = authRepository.currentUser
-        if (currentUser != null) {
-            _authState.value = _authState.value.copy(
-                isSignedIn = true,
-                user = currentUser,
-                isEmailVerified = currentUser.isEmailVerified
-            )
-        }
-    }
-
-    private fun observeRememberMe() {
         viewModelScope.launch {
-            authRepository.isRememberMeEnabled.collect { rememberMe ->
-                _authState.value = _authState.value.copy(rememberMe = rememberMe)
+            val currentUser = authRepository.currentUser
+            if (currentUser != null && currentUser.isEmailVerified) {
+                _authState.value = _authState.value.copy(
+                    isSignedIn = true,
+                    user = currentUser,
+                    isEmailVerified = true
+                )
+                checkUserProfileAndNavigate(currentUser.uid)
 
-                if (rememberMe && authRepository.currentUser != null) {
-                    _authState.value = _authState.value.copy(
-                        isSignedIn = true,
-                        user = authRepository.currentUser,
-                        isEmailVerified = authRepository.currentUser?.isEmailVerified ?: false
-                    )
-                }
+            } else if (currentUser != null && !currentUser.isEmailVerified) {
+                _authState.value = _authState.value.copy(
+                    isSignedIn = true,
+                    user = currentUser,
+                    isEmailVerified = false
+                )
             }
         }
     }
 
-    fun signInWithEmail(email: String, password: String, rememberMe: Boolean) {
+    private fun checkUserProfileAndNavigate(userId: String) {
+        viewModelScope.launch {
+            android.util.Log.d("AuthViewModel", "checkUserProfileAndNavigate called for userId: $userId")
+            val profileExistsResult = authRepository.checkUserProfileExists(userId)
+            profileExistsResult.fold(
+                onSuccess = { exists ->
+                    android.util.Log.d("AuthViewModel", "Profile exists: $exists")
+                    if (!exists) {
+                        android.util.Log.d("AuthViewModel", "Navigating to USERNAME_SETUP")
+                        _authState.value = _authState.value.copy(
+                            needsUsername = true,
+                            navigationDestination = NavigationDestination.USERNAME_SETUP
+                        )
+                    } else {
+                        val profileCompletedResult = authRepository.isProfileCompleted(userId)
+                        profileCompletedResult.fold(
+                            onSuccess = { completed ->
+                                android.util.Log.d("AuthViewModel", "Profile completed: $completed")
+                                val destination = if (completed) {
+                                    NavigationDestination.MAIN_MENU
+                                } else {
+                                    NavigationDestination.HEALTH_PROFILE
+                                }
+                                android.util.Log.d("AuthViewModel", "Setting navigationDestination to: $destination")
+                                _authState.value = _authState.value.copy(
+                                    needsHealthProfile = !completed,
+                                    navigationDestination = destination
+                                )
+                            },
+                            onFailure = { exception ->
+                                android.util.Log.e("AuthViewModel", "Error checking profile completion", exception)
+                                android.util.Log.d("AuthViewModel", "Defaulting to MAIN_MENU due to error")
+                                _authState.value = _authState.value.copy(
+                                    navigationDestination = NavigationDestination.MAIN_MENU
+                                )
+                            }
+                        )
+                    }
+                },
+                onFailure = { exception ->
+                    android.util.Log.e("AuthViewModel", "Error checking profile exists", exception)
+                    android.util.Log.d("AuthViewModel", "Defaulting to MAIN_MENU due to error")
+                    _authState.value = _authState.value.copy(
+                        errorMessage = "Failed to check profile status. Please try again.",
+                        navigationDestination = NavigationDestination.MAIN_MENU
+                    )
+                }
+            )
+        }
+    }
+
+    // *** NEW: Add method to refresh profile status ***
+    fun refreshProfileStatus() {
+        viewModelScope.launch {
+            val currentUser = authRepository.currentUser
+            if (currentUser != null && currentUser.isEmailVerified) {
+                checkUserProfileAndNavigate(currentUser.uid)
+            }
+        }
+    }
+
+    fun signInWithEmail(emailOrUsername: String, password: String, rememberMe: Boolean) {
         viewModelScope.launch {
             _authState.value = _authState.value.copy(isLoading = true, errorMessage = null)
-
-            val result = authRepository.signInWithEmail(email, password)
+            val result = authRepository.signInWithEmailOrUsername(emailOrUsername, password)
             result.fold(
                 onSuccess = { user ->
-                    authRepository.setRememberMe(rememberMe)
-                    _authState.value = _authState.value.copy(
-                        isLoading = false,
-                        isSignedIn = true,
-                        user = user,
-                        isEmailVerified = user.isEmailVerified
-                    )
+                    if (user.isEmailVerified) {
+                        _authState.value = _authState.value.copy(
+                            isLoading = false,
+                            isSignedIn = true,
+                            user = user,
+                            isEmailVerified = true
+                        )
+                        checkUserProfileAndNavigate(user.uid)
+                    } else {
+                        _authState.value = _authState.value.copy(
+                            isLoading = false,
+                            isSignedIn = true,
+                            user = user,
+                            isEmailVerified = false,
+                            verificationMessage = "Please verify your email first"
+                        )
+                    }
                 },
                 onFailure = { exception ->
                     _authState.value = _authState.value.copy(
@@ -89,17 +159,16 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
     fun signUpWithEmail(email: String, password: String, rememberMe: Boolean) {
         viewModelScope.launch {
             _authState.value = _authState.value.copy(isLoading = true, errorMessage = null)
-
             val result = authRepository.signUpWithEmail(email, password)
             result.fold(
                 onSuccess = { user ->
-                    authRepository.setRememberMe(rememberMe)
                     _authState.value = _authState.value.copy(
                         isLoading = false,
                         isSignedIn = true,
                         user = user,
                         isEmailVerified = false,
-                        verificationMessage = "Verification email sent!"
+                        verificationMessage = "Verification email sent!",
+                        needsUsername = true
                     )
                 },
                 onFailure = { exception ->
@@ -115,9 +184,6 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
     fun signInWithGoogle(idToken: String, rememberMe: Boolean) {
         viewModelScope.launch {
             _authState.value = _authState.value.copy(isLoading = true, errorMessage = null)
-
-            authRepository.setRememberMe(rememberMe)
-
             val result = authRepository.signInWithGoogle(idToken)
             result.fold(
                 onSuccess = { user ->
@@ -125,9 +191,10 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
                         isLoading = false,
                         isSignedIn = true,
                         user = user,
-                        isEmailVerified = user.isEmailVerified,
+                        isEmailVerified = true,
                         rememberMe = rememberMe
                     )
+                    checkUserProfileAndNavigate(user.uid)
                 },
                 onFailure = { e ->
                     _authState.value = _authState.value.copy(
@@ -142,7 +209,6 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
     fun signOut() {
         viewModelScope.launch {
             authRepository.signOut()
-            authRepository.setRememberMe(false)
             _authState.value = AuthState()
         }
     }
@@ -150,7 +216,6 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
     fun sendEmailVerification() {
         viewModelScope.launch {
             _authState.value = _authState.value.copy(isLoading = true)
-
             val result = authRepository.sendEmailVerification()
             result.fold(
                 onSuccess = {
@@ -172,21 +237,25 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
     fun reloadUser() {
         viewModelScope.launch {
             _authState.value = _authState.value.copy(isLoading = true)
-
             val result = authRepository.reloadUser()
             result.fold(
                 onSuccess = { isVerified ->
                     val currentUser = authRepository.currentUser
-                    _authState.value = _authState.value.copy(
-                        isLoading = false,
-                        user = currentUser,
-                        isEmailVerified = isVerified,
-                        verificationMessage = if (isVerified) {
-                            "Email verified successfully!"
-                        } else {
-                            "Email not verified yet. Please check your inbox."
-                        }
-                    )
+                    if (isVerified && currentUser != null) {
+                        _authState.value = _authState.value.copy(
+                            isLoading = false,
+                            user = currentUser,
+                            isEmailVerified = true,
+                            verificationMessage = "Email verified successfully!"
+                        )
+                        checkUserProfileAndNavigate(currentUser.uid)
+                    } else {
+                        _authState.value = _authState.value.copy(
+                            isLoading = false,
+                            isEmailVerified = false,
+                            verificationMessage = "Email not verified yet. Please check your inbox."
+                        )
+                    }
                 },
                 onFailure = { exception ->
                     _authState.value = _authState.value.copy(
@@ -212,5 +281,9 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
 
     fun clearVerificationMessage() {
         _authState.value = _authState.value.copy(verificationMessage = null)
+    }
+
+    fun clearNavigationDestination() {
+        _authState.value = _authState.value.copy(navigationDestination = null)
     }
 }

@@ -2,6 +2,7 @@ package com.example.map_kelompok_b_uts.ui.sleep
 
 import android.annotation.SuppressLint
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,40 +14,51 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.random.Random
+import com.example.map_kelompok_b_uts.data.model.SleepHistory
+import kotlin.math.roundToInt
 
-/*================================== Data Model ================================== */
-/**
- * Data class to hold sleep session results
- */
 data class SleepResult(
     val totalHours: Float,
     val remHours: Float,
+    val deepSleepHours: Float,
+    val lightSleepHours: Float,
+    val awakeMinutes: Int,
+    val efficiency: Float,
+    val disturbances: Int,
+    val sleepCycles: Int,
     val category: String,
-    val mood: String,
     val score: Int
 )
 
-/*================================== UI Screen ================================== */
-/**
- * Screen that displays the results after a sleep session ends.
- * Shows sleep duration, REM sleep, category, mood, and score.
- */
 @SuppressLint("DefaultLocale")
 @Composable
 fun SleepResultsScreen(
-    sleepDurationMinutes: Long,
+    sleepHistory: SleepHistory,
     onDismiss: () -> Unit
 ) {
-    // Recalculate results only when sleep duration changes
-    val sleepResult = remember(sleepDurationMinutes) {
-        calculateSleepResult(sleepDurationMinutes)
+    val sleepResult = remember(sleepHistory) {
+        SleepResult(
+            totalHours = sleepHistory.durationMinutes / 60f,
+            remHours = sleepHistory.remMinutes / 60f,
+            deepSleepHours = sleepHistory.deepSleepMinutes / 60f,
+            lightSleepHours = sleepHistory.lightSleepMinutes / 60f,
+            awakeMinutes = sleepHistory.awakeMinutes,
+            efficiency = sleepHistory.efficiency,
+            disturbances = sleepHistory.disturbances,
+            sleepCycles = sleepHistory.sleepCycles,
+            category = sleepHistory.category,
+            score = sleepHistory.score
+        )
     }
 
     Box(
@@ -54,18 +66,15 @@ fun SleepResultsScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top section with icon and total sleep time
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(top = 32.dp)
-            ) {
+            item {
+                Spacer(modifier = Modifier.height(32.dp))
+
                 AnimatedSunIcon()
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -77,7 +86,6 @@ fun SleepResultsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                // Format total sleep hours and minutes for display
                 val hours = sleepResult.totalHours.toInt()
                 val minutes = ((sleepResult.totalHours - hours) * 60).toInt()
                 Text(
@@ -86,122 +94,422 @@ fun SleepResultsScreen(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                ScoreCard(
+                    score = sleepResult.score,
+                    category = sleepResult.category
+                )
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                Text(
+                    text = "Sleep Stages Timeline",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp)
+                )
+
+                SleepStagesGraph(
+                    totalMinutes = sleepHistory.durationMinutes,
+                    remMinutes = sleepHistory.remMinutes,
+                    deepSleepMinutes = sleepHistory.deepSleepMinutes,
+                    lightSleepMinutes = sleepHistory.lightSleepMinutes,
+                    awakeMinutes = sleepHistory.awakeMinutes
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Text(
+                    text = "Movement & Sound Activity",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp)
+                )
+
+                ActivityGraphCard(
+                    disturbances = sleepResult.disturbances,
+                    totalMinutes = sleepHistory.durationMinutes
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StatCard(
+                        icon = Icons.Default.Bedtime,
+                        iconColor = Color(0xFF9C27B0),
+                        iconBgColor = Color(0xFF9C27B0).copy(alpha = 0.15f),
+                        label = "REM Sleep",
+                        value = String.format("%.1fh", sleepResult.remHours),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    StatCard(
+                        icon = Icons.Default.DarkMode,
+                        iconColor = Color(0xFF3F51B5),
+                        iconBgColor = Color(0xFF3F51B5).copy(alpha = 0.15f),
+                        label = "Deep Sleep",
+                        value = String.format("%.1fh", sleepResult.deepSleepHours),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StatCard(
+                        icon = Icons.Default.LightMode,
+                        iconColor = Color(0xFF2196F3),
+                        iconBgColor = Color(0xFF2196F3).copy(alpha = 0.15f),
+                        label = "Light Sleep",
+                        value = String.format("%.1fh", sleepResult.lightSleepHours),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    StatCard(
+                        icon = Icons.Default.AccessTime,
+                        iconColor = Color(0xFFFF9800),
+                        iconBgColor = Color(0xFFFF9800).copy(alpha = 0.15f),
+                        label = "Awake",
+                        value = "${sleepResult.awakeMinutes}m",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                EfficiencyCard(efficiency = sleepResult.efficiency)
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                StatCard(
+                    icon = Icons.Default.Refresh,
+                    iconColor = Color(0xFF4CAF50),
+                    iconBgColor = Color(0xFF4CAF50).copy(alpha = 0.15f),
+                    label = "Sleep Cycles Completed",
+                    value = "${sleepResult.sleepCycles}",
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary
+                    )
+                ) {
+                    Text(
+                        text = "Got it, Thanks!",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SleepStagesGraph(
+    totalMinutes: Long,
+    remMinutes: Int,
+    deepSleepMinutes: Int,
+    lightSleepMinutes: Int,
+    awakeMinutes: Int
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp)
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+            ) {
+                val width = size.width
+                val height = size.height
+                val padding = 40f
+
+                val graphWidth = width - padding * 2
+                val graphHeight = height - padding
+
+                val deepColor = Color(0xFF3F51B5)
+                val remColor = Color(0xFF9C27B0)
+                val lightColor = Color(0xFF2196F3)
+                val awakeColor = Color(0xFFFF9800)
+
+                val stages = listOf(
+                    Triple("Deep", deepSleepMinutes, deepColor),
+                    Triple("REM", remMinutes, remColor),
+                    Triple("Light", lightSleepMinutes, lightColor),
+                    Triple("Awake", awakeMinutes, awakeColor)
+                )
+
+                val totalStageMinutes = stages.sumOf { it.second }
+                var currentX = padding
+
+                stages.forEach { (stage, minutes, color) ->
+                    if (minutes > 0) {
+                        val segmentWidth = (minutes.toFloat() / totalStageMinutes) * graphWidth
+
+                        val yPosition = when(stage) {
+                            "Awake" -> padding + 20f
+                            "Light" -> padding + 60f
+                            "REM" -> padding + 100f
+                            "Deep" -> padding + 140f
+                            else -> padding + 60f
+                        }
+
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(currentX, yPosition - 15f),
+                            size = androidx.compose.ui.geometry.Size(segmentWidth, 30f),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f)
+                        )
+
+                        currentX += segmentWidth
+                    }
+                }
+
+                drawLine(
+                    color = Color.Gray.copy(alpha = 0.3f),
+                    start = Offset(padding, padding),
+                    end = Offset(padding, height - padding / 2),
+                    strokeWidth = 2f
+                )
+
+                drawLine(
+                    color = Color.Gray.copy(alpha = 0.3f),
+                    start = Offset(padding, height - padding / 2),
+                    end = Offset(width - padding, height - padding / 2),
+                    strokeWidth = 2f
+                )
             }
 
-            // Use LazyColumn to ensure content is scrollable on smaller screens
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                item {
-                    Spacer(modifier = Modifier.height(24.dp))
+                StageLegend("Awake", Color(0xFFFF9800))
+                StageLegend("Light", Color(0xFF2196F3))
+                StageLegend("REM", Color(0xFF9C27B0))
+                StageLegend("Deep", Color(0xFF3F51B5))
+            }
+        }
+    }
+}
 
-                    /*
-                     * Main stats layout:
-                     * Two columns of cards flanking a central animated bar.
-                     */
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Left column of stat cards
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f).padding(end = 8.dp)
-                        ) {
-                            StatCard(
-                                icon = Icons.Default.Favorite,
-                                iconColor = Color(0xFF3498DB),
-                                iconBgColor = Color(0xFF3498DB).copy(alpha = 0.15f),
-                                label = "REM",
-                                value = String.format("%.1fh", sleepResult.remHours),
-                                modifier = Modifier.fillMaxWidth()
-                            )
+@Composable
+private fun ActivityGraphCard(
+    disturbances: Int,
+    totalMinutes: Long
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Disturbances Detected",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "$disturbances events",
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
 
-                            StatCard(
-                                icon = Icons.Default.Mood,
-                                iconColor = Color(0xFF27AE60),
-                                iconBgColor = Color(0xFF27AE60).copy(alpha = 0.15f),
-                                label = "Mood",
-                                value = sleepResult.mood,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
+                Icon(
+                    imageVector = Icons.Default.Notifications,
+                    contentDescription = null,
+                    tint = Color(0xFFF44336),
+                    modifier = Modifier.size(32.dp)
+                )
+            }
 
-                        // Central animated sleep bar
-                        Box(
-                            modifier = Modifier
-                                .width(60.dp)
-                                .height(240.dp)
-                                .padding(horizontal = 4.dp),
-                            contentAlignment = Alignment.BottomCenter
-                        ) {
-                            AnimatedSleepBar(sleepResult.totalHours)
-                        }
+            Spacer(modifier = Modifier.height(16.dp))
 
-                        // Right column of stat cards
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f).padding(start = 8.dp)
-                        ) {
-                            StatCard(
-                                icon = Icons.Default.Category,
-                                iconColor = Color(0xFF9B59B6),
-                                iconBgColor = Color(0xFF9B59B6).copy(alpha = 0.15f),
-                                label = "Category",
-                                value = sleepResult.category,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(120.dp)
+            ) {
+                val width = size.width
+                val height = size.height
+                val padding = 20f
 
-                            StatCard(
-                                icon = Icons.Default.EmojiEvents,
-                                iconColor = Color(0xFFF39C12),
-                                iconBgColor = Color(0xFFF39C12).copy(alpha = 0.15f),
-                                label = "Score",
-                                value = sleepResult.score.toString(),
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                val graphWidth = width - padding * 2
+                val graphHeight = height - padding * 2
+
+                drawLine(
+                    color = Color.Gray.copy(alpha = 0.3f),
+                    start = Offset(padding, padding),
+                    end = Offset(padding, height - padding),
+                    strokeWidth = 2f
+                )
+
+                drawLine(
+                    color = Color.Gray.copy(alpha = 0.3f),
+                    start = Offset(padding, height - padding),
+                    end = Offset(width - padding, height - padding),
+                    strokeWidth = 2f
+                )
+
+                val points = mutableListOf<Offset>()
+                val disturbancePoints = mutableListOf<Offset>()
+                val segments = 20
+
+                for (i in 0..segments) {
+                    val x = padding + (i.toFloat() / segments) * graphWidth
+                    val baselineY = height - padding - graphHeight / 2
+
+                    val isDisturbance = disturbances > 0 && (i % (segments / (disturbances + 1).coerceAtLeast(1))) == 0 && i > 0 && i < segments
+
+                    val activity = if (isDisturbance) {
+                        graphHeight * 0.7f
+                    } else {
+                        graphHeight * 0.1f * kotlin.math.sin(i.toFloat() * 0.5f)
+                    }
+
+                    val y = baselineY - activity
+                    points.add(Offset(x, y))
+
+                    if (isDisturbance) {
+                        disturbancePoints.add(Offset(x, y))
+                    }
+                }
+
+                val path = Path().apply {
+                    if (points.isNotEmpty()) {
+                        moveTo(points[0].x, points[0].y)
+                        for (i in 1 until points.size) {
+                            lineTo(points[i].x, points[i].y)
                         }
                     }
                 }
+
+                drawPath(
+                    path = path,
+                    color = Color(0xFF2196F3),
+                    style = Stroke(width = 3f)
+                )
+
+                disturbancePoints.forEach { point ->
+                    drawCircle(
+                        color = Color(0xFFF44336),
+                        radius = 6f,
+                        center = point
+                    )
+
+                    drawLine(
+                        color = Color(0xFFF44336).copy(alpha = 0.3f),
+                        start = point,
+                        end = Offset(point.x, height - padding),
+                        strokeWidth = 2f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f))
+                    )
+                }
             }
 
-            // Bottom "Got it" button
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary
-                )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Got it, Thanks!",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
+                    text = "Start",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "${(totalMinutes / 60f).roundToInt()}h",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
     }
 }
 
-/*================================== UI Components ================================== */
-/**
- * Animated sun icon that pulses
- */
+@Composable
+private fun StageLegend(
+    label: String,
+    color: Color
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(12.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(color)
+        )
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
 @Composable
 private fun AnimatedSunIcon() {
-    // Creates a transition that runs indefinitely
     val infiniteTransition = rememberInfiniteTransition(label = "sun_pulse")
 
-    // Animates the scale value between 1f and 1.15f repeatedly
     val scale by infiniteTransition.animateFloat(
         initialValue = 1f,
         targetValue = 1.15f,
@@ -216,64 +524,141 @@ private fun AnimatedSunIcon() {
         modifier = Modifier
             .size(80.dp * scale)
             .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer), // CHANGED
+            .background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = Icons.Default.WbSunny,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary, // CHANGED
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(48.dp)
         )
     }
 }
 
-/**
- * Animated bar chart showing sleep duration
- */
 @Composable
-private fun AnimatedSleepBar(totalHours: Float) {
-    // State to trigger the animation only once
-    var animationPlayed by remember { mutableStateOf(false) }
-
-    // Animate the bar's height from 0% to the target percentage
-    val heightPercent by animateFloatAsState(
-        targetValue = if (animationPlayed) (totalHours / 10f).coerceIn(0f, 1f) else 0f,
-        animationSpec = tween(durationMillis = 1000, easing = EaseOutCubic),
-        label = "bar_height"
-    )
-
-    // Triggers the animation when the composable first appears
-    LaunchedEffect(Unit) {
-        animationPlayed = true
-    }
-
-    Box(
-        modifier = Modifier
-            .width(80.dp)
-            .fillMaxHeight(), // CHANGED from height(200.dp)
-        contentAlignment = Alignment.BottomCenter
+private fun ScoreCard(
+    score: Int,
+    category: String
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = when (category) {
+            "Excellent" -> Color(0xFF4CAF50).copy(alpha = 0.15f)
+            "Good" -> Color(0xFF2196F3).copy(alpha = 0.15f)
+            "Fair" -> Color(0xFFFF9800).copy(alpha = 0.15f)
+            else -> Color(0xFFF44336).copy(alpha = 0.15f)
+        },
+        modifier = Modifier.padding(horizontal = 32.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .width(80.dp)
-                .fillMaxHeight(heightPercent)
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFF5DADE2),
-                            Color(0xFF85C1E9)
-                        )
-                    )
-                )
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.EmojiEvents,
+                contentDescription = null,
+                tint = when (category) {
+                    "Excellent" -> Color(0xFF4CAF50)
+                    "Good" -> Color(0xFF2196F3)
+                    "Fair" -> Color(0xFFFF9800)
+                    else -> Color(0xFFF44336)
+                },
+                modifier = Modifier.size(28.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = "$score",
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold,
+                color = when (category) {
+                    "Excellent" -> Color(0xFF4CAF50)
+                    "Good" -> Color(0xFF2196F3)
+                    "Fair" -> Color(0xFFFF9800)
+                    else -> Color(0xFFF44336)
+                }
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = category,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }
 
-/**
- * Card displaying a single stat with icon, label, and value
- */
+@Composable
+private fun EfficiencyCard(efficiency: Float) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 2.dp
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF00BCD4).copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.TrendingUp,
+                        contentDescription = null,
+                        tint = Color(0xFF00BCD4),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column {
+                    Text(
+                        text = "Sleep Efficiency",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = String.format("%.1f%%", efficiency),
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            LinearProgressIndicator(
+                progress = { (efficiency / 100f).coerceIn(0f, 1f) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = Color(0xFF00BCD4),
+                trackColor = Color(0xFF00BCD4).copy(alpha = 0.2f)
+            )
+        }
+    }
+}
+
 @Composable
 private fun StatCard(
     icon: ImageVector,
@@ -299,7 +684,6 @@ private fun StatCard(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Icon with rounded background
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -317,7 +701,6 @@ private fun StatCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Label text
             Text(
                 text = label,
                 fontSize = 11.sp,
@@ -327,7 +710,6 @@ private fun StatCard(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Value text
             Text(
                 text = value,
                 fontSize = 18.sp,
@@ -338,67 +720,3 @@ private fun StatCard(
         }
     }
 }
-
-/*================================== Logic ================================== */
-/**
- * Calculates sleep result metrics based on duration
- */
-private fun calculateSleepResult(durationMinutes: Long): SleepResult {
-    val totalHours = durationMinutes / 60f
-
-    // REM sleep is typically 20-25% of total sleep. Add some randomness.
-    val remPercentage = 0.20f + Random.nextFloat() * 0.08f
-    val remHours = totalHours * remPercentage
-
-    // Score is based on duration, with 7-9 hours being optimal
-    val baseScore = when {
-        totalHours < 4 -> 30
-        totalHours < 6 -> 50
-        totalHours in 6.0..9.0 -> 85
-        totalHours > 9 -> 70
-        else -> 60
-    }
-    // Add a bit of variance to the final score
-    val score = (baseScore + Random.nextInt(-5, 10)).coerceIn(0, 100)
-
-    // Determine category from the final score
-    val category = when {
-        score >= 85 -> "Excellent"
-        score >= 70 -> "Good"
-        score >= 50 -> "Fair"
-        else -> "Poor"
-    }
-
-    // Pick a random positive mood
-    val moods = listOf("Happy", "Refreshed", "Energized", "Calm", "Great", "Peaceful")
-    val mood = moods.random()
-
-    return SleepResult(
-        totalHours = totalHours,
-        remHours = remHours,
-        category = category,
-        mood = mood,
-        score = score
-    )
-}
-
-/*================================== More Explanation ================================== */
-/*
- * 1. @Composable: Marks a function as a Jetpack Compose UI component.
- *
- * 2. remember: Caches a value across recompositions. If a key is provided, it re-calculates when the key changes.
- *
- * 3. mutableStateOf: Creates an observable state object that triggers UI updates when its value changes.
- *
- * 4. LaunchedEffect: Runs a coroutine scope when the composable first appears. Key `Unit` makes it run only once.
- *
- * 5. rememberInfiniteTransition: Creates a state object for managing animations that repeat indefinitely.
- *
- * 6. animateFloatAsState: Animates a float value smoothly when its target value changes.
- *
- * 7. LazyColumn: A vertically scrolling list that only renders the items currently visible on screen.
- *
- * 8. coerceIn: A Kotlin function that ensures a value stays within a specified minimum and maximum range.
- *
- * 9. ImageVector: A data structure used in Compose to represent scalable vector graphics, typically for icons.
- */

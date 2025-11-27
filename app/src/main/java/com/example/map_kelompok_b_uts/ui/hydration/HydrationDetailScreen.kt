@@ -37,11 +37,6 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.sin
 
-/*================================== Hydration Screen ================================== */
-
-/**
- * Main UI for the hydration tracking feature.
- */
 @SuppressLint("DefaultLocale")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,18 +44,15 @@ fun HydrationDetailScreen(
     onBackClick: () -> Unit = {},
     viewModel: HydrationViewModel = viewModel()
 ) {
-    // Observe state from the ViewModel
     val hydrationData by viewModel.hydrationData.collectAsState()
     val weeklyChallenges by viewModel.weeklyChallenges.collectAsState()
     val weeklyProgress by viewModel.weeklyProgress.collectAsState()
     val hourlyData by viewModel.hourlyData.collectAsState()
     val isAnimating by viewModel.isAnimating.collectAsState()
 
-    // Define theme colors
     val turquoiseColor = Color(0xFF6DD5B0)
     val lightTurquoise = Color(0xFF90E5C9)
 
-    // Adjust text color for readability on the wave background
     val contentColorOnWave = if (isSystemInDarkTheme()) Color.White else Color(0xFF002019)
 
     Surface(
@@ -70,9 +62,8 @@ fun HydrationDetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()) // Make the whole screen scrollable
+                .verticalScroll(rememberScrollState())
         ) {
-            // Top section with animated wave background
             LiquidWaveBackground(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -85,11 +76,10 @@ fun HydrationDetailScreen(
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Top app bar
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .statusBarsPadding() // Add padding for the status bar
+                            .statusBarsPadding()
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -108,18 +98,17 @@ fun HydrationDetailScreen(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 20.sp
                         )
-                        Spacer(modifier = Modifier.width(48.dp)) // Balance the title
+                        Spacer(modifier = Modifier.width(48.dp))
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Main hydration info card
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 24.dp)
                             .clip(RoundedCornerShape(24.dp))
-                            .background(Color.White.copy(alpha = 0.2f)) // Translucent background
+                            .background(Color.White.copy(alpha = 0.2f))
                             .padding(vertical = 24.dp, horizontal = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -164,7 +153,6 @@ fun HydrationDetailScreen(
                 }
             }
 
-            // Bottom section with charts and challenges
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -178,12 +166,8 @@ fun HydrationDetailScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Get current hour to only show past and current data
-                val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-                val filteredHourlyData = hourlyData.filter { it.hour <= currentHour }
-
                 HydrationChart(
-                    hourlyData = filteredHourlyData,
+                    hourlyData = hourlyData,
                     turquoiseColor = turquoiseColor
                 )
 
@@ -193,11 +177,6 @@ fun HydrationDetailScreen(
     }
 }
 
-/*================================== UI Components ================================== */
-
-/**
- * Creates an animated liquid wave background using Canvas.
- */
 @Composable
 fun LiquidWaveBackground(
     modifier: Modifier = Modifier,
@@ -206,10 +185,8 @@ fun LiquidWaveBackground(
     percentage: Int,
     content: @Composable BoxScope.() -> Unit
 ) {
-    // Creates a transition that runs indefinitely for the wave motion
     val infiniteTransition = rememberInfiniteTransition(label = "wave_transition")
 
-    // Animate phase shifts to make the waves move
     val phaseShift1 by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 2f * Math.PI.toFloat(),
@@ -226,7 +203,6 @@ fun LiquidWaveBackground(
             repeatMode = RepeatMode.Restart
         ), label = "phase_shift_2"
     )
-    // Animate the water level based on the percentage
     val animatedPercentage by animateFloatAsState(
         targetValue = percentage / 100f,
         animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
@@ -238,10 +214,9 @@ fun LiquidWaveBackground(
             val width = size.width
             val height = size.height
             val waveYPosition = height * (1f - animatedPercentage)
-            val amplitude = 20f // Wave height
-            val frequency = 0.012f // Wave length
+            val amplitude = 20f
+            val frequency = 0.012f
 
-            // First wave path
             val path1 = Path().apply {
                 moveTo(0f, waveYPosition)
                 for (x in 0..width.toInt()) {
@@ -259,7 +234,6 @@ fun LiquidWaveBackground(
                     endY = waveYPosition
                 )
             )
-            // Second, slightly different wave path for a more dynamic effect
             val path2 = Path().apply {
                 moveTo(0f, waveYPosition)
                 for (x in 0..width.toInt()) {
@@ -278,26 +252,21 @@ fun LiquidWaveBackground(
                 )
             )
         }
-        content() // Display content on top of the canvas
+        content()
     }
 }
 
-/**
- * Animates the percentage text with a number change and a bouncy scale effect.
- */
 @Composable
 private fun AnimatedPercentage(
     percentage: Int,
     isAnimating: Boolean,
     textColor: Color
 ) {
-    // Animate the integer value
     val animatedPercentage by animateIntAsState(
         targetValue = percentage,
         animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
         label = "percentage"
     )
-    // Animate the scale for a pop effect
     val scale by animateFloatAsState(
         targetValue = if (isAnimating) 1.1f else 1f,
         animationSpec = spring(
@@ -312,7 +281,6 @@ private fun AnimatedPercentage(
         fontSize = 72.sp,
         fontWeight = FontWeight.Bold,
         color = textColor,
-        // Apply scale transformation
         modifier = Modifier.graphicsLayer {
             scaleX = scale
             scaleY = scale
@@ -320,9 +288,6 @@ private fun AnimatedPercentage(
     )
 }
 
-/**
- * Displays a row of buttons to add different amounts of water.
- */
 @Composable
 private fun CupSelector(
     onCupSelected: (Float) -> Unit,
@@ -346,9 +311,6 @@ private fun CupSelector(
     }
 }
 
-/**
- * A single floating action button for selecting a cup size.
- */
 @Composable
 private fun CupButton(
     cups: Float,
@@ -376,11 +338,10 @@ private fun CupButton(
     ) {
         FloatingActionButton(
             onClick = {
-                // Launch a coroutine to handle the press animation
                 scope.launch {
                     isPressed = true
                     onClick()
-                    delay(150) // Keep it pressed for a short duration
+                    delay(150)
                     isPressed = false
                 }
             },
@@ -406,9 +367,6 @@ private fun CupButton(
     }
 }
 
-/**
- * Card that displays the weekly challenges and progress.
- */
 @Composable
 private fun WeeklyChallengeCard(
     challenges: List<WeeklyChallenge>,
@@ -443,7 +401,6 @@ private fun WeeklyChallengeCard(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Find the first incomplete challenge to mark as current
                 val currentStepIndex = challenges.indexOfFirst { !it.completed }.let {
                     if (it == -1) challenges.size else it
                 }
@@ -464,12 +421,8 @@ private fun WeeklyChallengeCard(
     }
 }
 
-/**
- * Circular progress indicator for weekly overview.
- */
 @Composable
 private fun WeeklyOverview(progress: Int, primaryColor: Color) {
-    // Animate the progress value for a smooth fill effect
     val animatedProgress by animateFloatAsState(
         targetValue = progress / 100f,
         animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
@@ -485,15 +438,13 @@ private fun WeeklyOverview(progress: Int, primaryColor: Color) {
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
                 val strokeWidth = 12.dp.toPx()
-                // Background arc
                 drawArc(
                     color = primaryColor.copy(alpha = 0.1f),
-                    startAngle = -90f, // Start from the top
+                    startAngle = -90f,
                     sweepAngle = 360f,
                     useCenter = false,
                     style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                 )
-                // Foreground progress arc
                 drawArc(
                     color = primaryColor,
                     startAngle = -90f,
@@ -527,9 +478,6 @@ private fun WeeklyOverview(progress: Int, primaryColor: Color) {
     }
 }
 
-/**
- * A single step in the weekly challenge list, with an icon and a connecting line.
- */
 @Composable
 private fun ChallengeStep(
     challenge: WeeklyChallenge,
@@ -547,7 +495,6 @@ private fun ChallengeStep(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Choose icon based on state
             val icon = when {
                 isCompleted -> Icons.Filled.CheckCircle
                 isCurrent -> Icons.Filled.Adjust
@@ -559,7 +506,6 @@ private fun ChallengeStep(
                 modifier = Modifier.size(24.dp),
                 tint = if (isCompleted || isCurrent) activeColor else inactiveColor
             )
-            // Draw connecting line unless it's the last item
             if (!isLastStep) {
                 Box(
                     modifier = Modifier
@@ -580,9 +526,6 @@ private fun ChallengeStep(
     }
 }
 
-/**
- * Card displaying a line chart of hourly water intake.
- */
 @Composable
 private fun HydrationChart(
     hourlyData: List<HourlyIntake>,
@@ -612,112 +555,101 @@ private fun HydrationChart(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(24.dp))
-            val maxCups = (hourlyData.maxOfOrNull { it.cups } ?: 0f).coerceAtLeast(1f)
-            // Animate the drawing of the chart
-            val animationProgress by animateFloatAsState(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
-                label = "chart_draw_animation"
-            )
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(150.dp)
-            ) {
-                // Need at least 2 points to draw a line
-                if (hourlyData.size < 2) return@Canvas
 
-                val pointSpacing = size.width / (hourlyData.size - 1)
-                val points = hourlyData.mapIndexed { index, intake ->
-                    val x = index * pointSpacing
-                    val y = size.height - ((intake.cups / maxCups) * size.height * animationProgress)
-                    PointF(x, y)
+            if (hourlyData.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(150.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No data yet today",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    )
                 }
+            } else {
+                val maxCups = (hourlyData.maxOfOrNull { it.cups } ?: 0f).coerceAtLeast(1f)
+                val animationProgress by animateFloatAsState(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
+                    label = "chart_draw_animation"
+                )
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(150.dp)
+                ) {
+                    if (hourlyData.size < 2) return@Canvas
 
-                // Create a smooth, curved line path
-                val linePath = Path().apply {
-                    moveTo(points.first().x, points.first().y)
-                    for (i in 0 until points.size - 1) {
-                        val current = points[i]
-                        val next = points[i + 1]
-                        val controlX1 = (current.x + next.x) / 2f
-                        cubicTo(controlX1, current.y, controlX1, next.y, next.x, next.y)
+                    val pointSpacing = size.width / (hourlyData.size - 1)
+                    val points = hourlyData.mapIndexed { index, intake ->
+                        val x = index * pointSpacing
+                        val y = size.height - ((intake.cups / maxCups) * size.height * animationProgress)
+                        PointF(x, y)
+                    }
+
+                    val linePath = Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        for (i in 0 until points.size - 1) {
+                            val current = points[i]
+                            val next = points[i + 1]
+                            val controlX1 = (current.x + next.x) / 2f
+                            cubicTo(controlX1, current.y, controlX1, next.y, next.x, next.y)
+                        }
+                    }
+                    val fillPath = Path().apply {
+                        addPath(linePath)
+                        lineTo(size.width, size.height)
+                        lineTo(0f, size.height)
+                        close()
+                    }
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                turquoiseColor.copy(alpha = 0.4f),
+                                turquoiseColor.copy(alpha = 0.0f)
+                            ),
+                            endY = size.height
+                        )
+                    )
+                    drawPath(
+                        path = linePath,
+                        color = turquoiseColor,
+                        style = Stroke(width = 6f, cap = StrokeCap.Round)
+                    )
+                    points.forEach { point ->
+                        drawCircle(
+                            color = turquoiseColor,
+                            radius = 8f * animationProgress,
+                            center = Offset(point.x, point.y)
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = 4f * animationProgress,
+                            center = Offset(point.x, point.y)
+                        )
                     }
                 }
-                // Create a path for the gradient fill under the line
-                val fillPath = Path().apply {
-                    addPath(linePath)
-                    lineTo(size.width, size.height)
-                    lineTo(0f, size.height)
-                    close()
-                }
-                drawPath(
-                    path = fillPath,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            turquoiseColor.copy(alpha = 0.4f),
-                            turquoiseColor.copy(alpha = 0.0f)
-                        ),
-                        endY = size.height
-                    )
-                )
-                // Draw the main line
-                drawPath(
-                    path = linePath,
-                    color = turquoiseColor,
-                    style = Stroke(width = 6f, cap = StrokeCap.Round)
-                )
-                // Draw circles for each data point
-                points.forEach { point ->
-                    drawCircle(
-                        color = turquoiseColor,
-                        radius = 8f * animationProgress,
-                        center = Offset(point.x, point.y)
-                    )
-                    drawCircle(
-                        color = Color.White,
-                        radius = 4f * animationProgress,
-                        center = Offset(point.x, point.y)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            // X-axis labels (hour)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                val labelWeight = 1f / hourlyData.size.coerceAtLeast(1)
-                hourlyData.forEach { intake ->
-                    Text(
-                        text = "${intake.hour}h",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                        modifier = Modifier.weight(labelWeight),
-                        textAlign = TextAlign.Center
-                    )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    val labelWeight = 1f / hourlyData.size.coerceAtLeast(1)
+                    hourlyData.forEach { intake ->
+                        Text(
+                            text = "${intake.hour}h",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            modifier = Modifier.weight(labelWeight),
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }
     }
 }
-
-
-/*================================== More Explanation ================================== */
-/*
- * 1. @Composable: Marks a function as a Jetpack Compose UI component.
- *
- * 2. collectAsState: Observes a StateFlow from a ViewModel and converts it into a Compose State.
- *
- * 3. rememberInfiniteTransition: Creates a transition that animates its values indefinitely.
- *
- * 4. animateFloatAsState: Animates a float value when its target changes.
- *
- * 5. Canvas: A Composable for drawing custom 2D graphics.
- *
- * 6. Path: Used within Canvas to create complex shapes and lines.
- *
- * 7. graphicsLayer: A modifier to apply transformations like scaling, rotation, or opacity.
- *
- * 8. rememberCoroutineScope: Returns a CoroutineScope bound to the Composable's lifecycle.
- */

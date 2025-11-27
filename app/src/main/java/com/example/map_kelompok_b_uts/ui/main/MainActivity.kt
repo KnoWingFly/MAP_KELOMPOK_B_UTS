@@ -2,6 +2,7 @@ package com.example.map_kelompok_b_uts.ui.main
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -9,9 +10,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -23,6 +24,7 @@ import com.example.map_kelompok_b_uts.ui.about.AboutScreen
 import com.example.map_kelompok_b_uts.ui.auth.AuthActivity
 import com.example.map_kelompok_b_uts.ui.auth.AuthViewModel
 import com.example.map_kelompok_b_uts.ui.auth.AuthViewModelFactory
+import com.example.map_kelompok_b_uts.ui.auth.NavigationDestination
 import com.example.map_kelompok_b_uts.ui.dashboard.DashboardScreen
 import com.example.map_kelompok_b_uts.ui.main.components.BottomNavigationBar
 import com.example.map_kelompok_b_uts.ui.navigation.Screen
@@ -30,29 +32,31 @@ import com.example.map_kelompok_b_uts.ui.profile.ProfileScreen
 import com.example.map_kelompok_b_uts.ui.settings.SettingsScreen
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 import com.example.map_kelompok_b_uts.ui.wellness.WellnessNavigationWrapper
+import com.example.map_kelompok_b_uts.notifications.SleepSessionService
+import com.example.map_kelompok_b_uts.services.StepCounterService
+import com.example.map_kelompok_b_uts.utils.PermissionHandler
 import com.jakewharton.threetenabp.AndroidThreeTen
+import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.dp
 
-/**
- * Main activity holding the app's primary navigation after login.
- */
 class MainMenuActivity : ComponentActivity() {
-    private lateinit var authViewModel: AuthViewModel
+
+    private var pendingWakeUpDuration: Long? = null
+    private var isFromNotification = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Draw content behind system bars (status bar, nav bar)
         enableEdgeToEdge()
-        // Init backported time library for older Android versions
         AndroidThreeTen.init(this)
 
-        // Setup ViewModel with its repository
-        val authRepository = AuthRepository(this)
-        authViewModel = ViewModelProvider(this, AuthViewModelFactory(authRepository))[AuthViewModel::class.java]
+        Log.d("MainMenuActivity", "onCreate called")
+
+        handleIntent(intent)
+
+        requestPermissionsAndStartService()
 
         setContent {
-            // `null` = use system, `true`/`false` = user's override
             var userSelectedDarkMode by remember { mutableStateOf<Boolean?>(null) }
-            // Use user's choice if set, otherwise default to system theme
             val isDarkMode = userSelectedDarkMode ?: isSystemInDarkTheme()
 
             MAPUTSTheme(darkTheme = isDarkMode) {
@@ -60,100 +64,297 @@ class MainMenuActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    // Observe auth state changes safely with lifecycle
+                    val authRepository = remember { AuthRepository(this) }
+                    val authViewModel: AuthViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+                        factory = AuthViewModelFactory(authRepository)
+                    )
+
                     val authState by authViewModel.authState.collectAsStateWithLifecycle()
                     val context = LocalContext.current
 
-                    // Triggers when authState.isSignedIn changes
+                    var timeoutReached by remember { mutableStateOf(false) }
+                    var authCheckComplete by remember { mutableStateOf(isFromNotification) }
+
+                    LaunchedEffect(Unit) {
+                        Log.d("MainMenuActivity", "LaunchedEffect: Refreshing profile status")
+
+                        if (isFromNotification) {
+                            Log.d("MainMenuActivity", "From notification, skipping auth wait")
+                            authCheckComplete = true
+                        }
+
+                        authViewModel.refreshProfileStatus()
+
+                        if (!isFromNotification) {
+                            delay(3000)
+                            if (authState.navigationDestination == null) {
+                                Log.w("MainMenuActivity", "Timeout reached after 3s")
+                                timeoutReached = true
+                            }
+
+                            delay(2000)
+                            if (authState.navigationDestination == null) {
+                                Log.e("MainMenuActivity", "Hard timeout at 5s, assuming MAIN_MENU")
+                                authCheckComplete = true
+                            }
+                        }
+                    }
+
+                    LaunchedEffect(authState.navigationDestination) {
+                        if (authState.navigationDestination != null) {
+                            authCheckComplete = true
+                        }
+                    }
+
                     LaunchedEffect(authState.isSignedIn) {
                         if (!authState.isSignedIn) {
-                            // If user logs out, redirect to AuthActivity
+                            Log.d("MainMenuActivity", "User not signed in, navigating to AuthActivity")
                             val intent = Intent(context, AuthActivity::class.java)
+                            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                             context.startActivity(intent)
-                            // Finish this activity so user can't go "back" to it
                             (context as? ComponentActivity)?.finish()
                         }
                     }
 
-                    // Only show main content if user is signed in
                     if (authState.isSignedIn) {
-                        MainMenuContent(
-                            email = authState.user?.email,
-                            isDarkMode = isDarkMode,
-                            onDarkModeChange = { userChoice ->
-                                userSelectedDarkMode = userChoice
-                            },
-                            onSignOut = {
-                                authViewModel.signOut()
+                        if (!authState.isEmailVerified) {
+                            Log.d("MainMenuActivity", "Email not verified, navigating to AuthActivity")
+                            LaunchedEffect(Unit) {
+                                val intent = Intent(context, AuthActivity::class.java)
+                                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                context.startActivity(intent)
+                                (context as? ComponentActivity)?.finish()
                             }
-                        )
+                        }
+                        else {
+                            if (!authCheckComplete) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                                    ) {
+                                        CircularProgressIndicator()
+                                        Text(
+                                            text = "Loading your profile...",
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        if (timeoutReached) {
+                                            Text(
+                                                text = "Almost there...",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                val destination = authState.navigationDestination
+
+                                when {
+                                    destination == NavigationDestination.USERNAME_SETUP -> {
+                                        Log.d("MainMenuActivity", "Navigating to UsernameSetupActivity")
+                                        LaunchedEffect(Unit) {
+                                            val intent = Intent(context, com.example.map_kelompok_b_uts.ui.profile.UsernameSetupActivity::class.java)
+                                            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                            context.startActivity(intent)
+                                            (context as? ComponentActivity)?.finish()
+                                        }
+                                    }
+                                    destination == NavigationDestination.HEALTH_PROFILE -> {
+                                        Log.d("MainMenuActivity", "Navigating to HealthProfileActivity")
+                                        LaunchedEffect(Unit) {
+                                            val intent = Intent(context, com.example.map_kelompok_b_uts.ui.profile.HealthProfileActivity::class.java)
+                                            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                            context.startActivity(intent)
+                                            (context as? ComponentActivity)?.finish()
+                                        }
+                                    }
+                                    else -> {
+                                        Log.d("MainMenuActivity", "Showing main content")
+                                        MainMenuContent(
+                                            email = authState.user?.email,
+                                            isDarkMode = isDarkMode,
+                                            onDarkModeChange = { userChoice ->
+                                                userSelectedDarkMode = userChoice
+                                            },
+                                            onSignOut = {
+                                                authViewModel.signOut()
+                                            },
+                                            pendingWakeUpDuration = pendingWakeUpDuration,
+                                            isFromNotification = isFromNotification,
+                                            onIntentHandled = {
+                                                pendingWakeUpDuration = null
+                                                isFromNotification = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent) {
+        when {
+            intent.getBooleanExtra("wake_up_action", false) -> {
+                val durationMinutes = intent.getLongExtra("duration_minutes", 0L)
+                Log.d("MainMenuActivity", "Wake up action received: duration=$durationMinutes")
+                pendingWakeUpDuration = durationMinutes
+                isFromNotification = true
+            }
+            intent.getBooleanExtra("open_sleep_session", false) -> {
+                Log.d("MainMenuActivity", "Open sleep session received")
+                isFromNotification = true
+            }
+        }
+    }
+
+    private fun requestPermissionsAndStartService() {
+        if (!PermissionHandler.hasActivityRecognitionPermission(this) ||
+            !PermissionHandler.hasNotificationPermission(this)) {
+            PermissionHandler.requestActivityAndNotificationPermissions(this)
+        } else {
+            startStepCounterService()
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+
+        PermissionHandler.handlePermissionResult(
+            requestCode = requestCode,
+            grantResults = grantResults,
+            onSleepTrackingGranted = {
+                Log.d("MainMenuActivity", "Sleep tracking permissions granted")
+            },
+            onSleepTrackingDenied = {
+                Log.w("MainMenuActivity", "Sleep tracking permissions denied")
+            },
+            onAllPermissionsGranted = {
+                Log.d("MainMenuActivity", "Activity/Notification permissions granted")
+                startStepCounterService()
+            },
+            onAllPermissionsDenied = {
+                Log.w("MainMenuActivity", "Activity/Notification permissions denied")
+            }
+        )
+    }
+
+    private fun startStepCounterService() {
+        if (!StepCounterService.isServiceRunning()) {
+            StepCounterService.startService(this)
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+    }
 }
 
-/*================================== Main App Content ================================== */
-
-/**
- * Main UI layout containing the Scaffold, BottomNavigationBar, and NavHost.
- */
 @Composable
 fun MainMenuContent(
     email: String?,
     isDarkMode: Boolean,
     onDarkModeChange: (Boolean) -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    pendingWakeUpDuration: Long?,
+    isFromNotification: Boolean,
+    onIntentHandled: () -> Unit
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    // States to control bottom bar visibility for full-screen modes
     var isSleepSessionActive by remember { mutableStateOf(false) }
     var isCameraActive by remember { mutableStateOf(false) }
 
-    // Grab the ViewModel for sleep features
     val sleepViewModel: com.example.map_kelompok_b_uts.ui.sleep.SleepViewModel =
         androidx.lifecycle.viewmodel.compose.viewModel()
 
-    /*
-     * Logic to show/hide the bottom nav bar.
-     * We hide it for full-screen views (camera, sleep session)
-     * or for detail screens navigated to from the Profile tab (Settings/About).
-     */
+    val context = LocalContext.current
+    val sleepStartTime by sleepViewModel.sleepStartTime.collectAsState()
+    val sleepHistory by sleepViewModel.sleepHistory.collectAsState()
+
+    var hasNavigatedToSession by remember { mutableStateOf(false) }
+    var initialNavigationDone by remember { mutableStateOf(false) }
+
+    LaunchedEffect(sleepStartTime, currentRoute) {
+        if (initialNavigationDone) return@LaunchedEffect
+        if (currentRoute == null) return@LaunchedEffect
+
+        val activeSession = SleepSessionService.getActiveSession(context)
+
+        if (activeSession != null && sleepStartTime != null) {
+            Log.d("MainMenuContent", "Active session detected: ${activeSession.first}, currentRoute: $currentRoute")
+            Log.d("MainMenuContent", "Sleep start time: ${sleepStartTime}, Current time: ${org.threeten.bp.LocalDateTime.now()}")
+
+            if (pendingWakeUpDuration != null && pendingWakeUpDuration > 0) {
+                Log.d("MainMenuContent", "Navigating to results from wake up: $pendingWakeUpDuration minutes")
+                sleepViewModel.endSleepSession(pendingWakeUpDuration)
+                navController.navigate(Screen.WellnessSleep.route + "/results") {
+                    popUpTo(Screen.Dashboard.route) {
+                        inclusive = false
+                    }
+                    launchSingleTop = true
+                }
+                initialNavigationDone = true
+                onIntentHandled()
+            } else {
+                Log.d("MainMenuContent", "Navigating to session: ${activeSession.first}")
+                navController.navigate(Screen.WellnessSleep.route + "/session/${activeSession.first}") {
+                    popUpTo(Screen.Dashboard.route) {
+                        inclusive = false
+                    }
+                    launchSingleTop = true
+                }
+                initialNavigationDone = true
+                if (isFromNotification) {
+                    onIntentHandled()
+                }
+            }
+        } else if (currentRoute == Screen.Dashboard.route && !initialNavigationDone) {
+            initialNavigationDone = true
+        }
+    }
+
     val isBottomBarVisible = when {
-        // Main tabs
         currentRoute == Screen.Dashboard.route -> true
         currentRoute == Screen.Profile.route -> true
-
-        // Conditional full-screen tabs
         currentRoute == Screen.Wellness.route -> !isSleepSessionActive
         currentRoute == Screen.FaceDetection.route -> !isCameraActive
-
-        // Nested screens
-        currentRoute?.contains("/session/") == true -> false // Active sleep session
-        currentRoute == Screen.Settings.route -> false // Profile sub-page
-        currentRoute == Screen.About.route -> false // Profile sub-page
-        currentRoute?.startsWith("wellness/") == true -> true // Wellness sub-pages
-
+        currentRoute?.contains("/session/") == true -> false
+        currentRoute?.contains("/results") == true -> false
+        currentRoute == Screen.Settings.route -> false
+        currentRoute == Screen.About.route -> false
+        currentRoute?.startsWith("wellness/") == true -> true
         else -> false
     }
 
     Scaffold(
         bottomBar = {
-            // Only show bar if logic allows
             if (isBottomBarVisible) {
                 BottomNavigationBar(
                     selectedRoute = currentRoute ?: Screen.Dashboard.route,
                     onRouteSelected = { route ->
                         navController.navigate(route) {
-                            // Pop up to the start destination to avoid building a large stack
                             popUpTo(navController.graph.startDestinationId) { saveState = true }
-                            // Avoid re-launching if already on the selected tab
                             launchSingleTop = true
-                            // Restore state when re-selecting a previously selected tab
                             restoreState = true
                         }
                     }
@@ -161,13 +362,11 @@ fun MainMenuContent(
             }
         }
     ) { paddingValues ->
-        // NavHost holds all the screen destinations
         NavHost(
             navController = navController,
             startDestination = Screen.Dashboard.route,
             modifier = Modifier.padding(paddingValues)
         ) {
-            /*---------------- Dashboard Tab ----------------*/
             composable(Screen.Dashboard.route) {
                 DashboardScreen(
                     email = email,
@@ -193,7 +392,6 @@ fun MainMenuContent(
                 )
             }
 
-            /*---------------- Profile Tab ----------------*/
             composable(Screen.Profile.route) {
                 ProfileScreen(
                     email = email,
@@ -209,29 +407,23 @@ fun MainMenuContent(
                 )
             }
 
-            /*---------------- Face Detection Tab ----------------*/
             composable(Screen.FaceDetection.route) {
                 FaceDetectionScreen(
                     onCameraStateChange = { isActive ->
-                        // Update state to hide/show bottom bar
                         isCameraActive = isActive
                     }
                 )
             }
 
-            /*---------------- Wellness Tab (Main) ----------------*/
             composable(Screen.Wellness.route) {
                 WellnessNavigationWrapper(
                     onNavigateToSleepSession = { isActive ->
-                        // Update state to hide/show bottom bar
                         isSleepSessionActive = isActive
                     }
+
                 )
             }
 
-            /*---------------- Wellness Sub-Screens ----------------*/
-
-            // Hydration Detail
             composable(Screen.WellnessHydration.route) {
                 com.example.map_kelompok_b_uts.ui.hydration.HydrationDetailScreen(
                     onBackClick = {
@@ -240,8 +432,18 @@ fun MainMenuContent(
                 )
             }
 
-            // Sleep Detail
             composable(Screen.WellnessSleep.route) {
+                val activity = context as? ComponentActivity
+                var permissionsGranted by remember {
+                    mutableStateOf(PermissionHandler.checkSleepTrackingPermissions(context))
+                }
+
+                LaunchedEffect(Unit) {
+                    if (!permissionsGranted && activity != null) {
+                        PermissionHandler.requestSleepTrackingPermissions(activity)
+                    }
+                }
+
                 com.example.map_kelompok_b_uts.ui.sleep.SleepQualityScreen(
                     onBackClick = {
                         navController.popBackStack()
@@ -253,7 +455,6 @@ fun MainMenuContent(
                 )
             }
 
-            // Sleep Schedule List
             composable(Screen.WellnessSleep.route + "/schedule") {
                 com.example.map_kelompok_b_uts.ui.sleep.SleepScheduleScreen(
                     onBackClick = {
@@ -263,67 +464,93 @@ fun MainMenuContent(
                         navController.navigate(Screen.WellnessSleep.route + "/add_schedule")
                     },
                     onStartSleepClick = { scheduleId ->
-                        // Tell VM to start tracking, then navigate to session screen
-                        sleepViewModel.startSleepSession(scheduleId)
-                        navController.navigate(Screen.WellnessSleep.route + "/session/$scheduleId")
+                        val permissionsGranted = PermissionHandler.checkSleepTrackingPermissions(context)
+                        if (permissionsGranted) {
+                            sleepViewModel.startSleepSession(scheduleId)
+                            navController.navigate(Screen.WellnessSleep.route + "/session/$scheduleId")
+                        } else {
+                            val activity = context as? ComponentActivity
+                            activity?.let {
+                                PermissionHandler.requestSleepTrackingPermissions(it)
+                            }
+                        }
                     },
                     viewModel = sleepViewModel
                 )
             }
 
-            // Add Sleep Schedule
             composable(Screen.WellnessSleep.route + "/add_schedule") {
                 com.example.map_kelompok_b_uts.ui.sleep.AddSleepScheduleScreen(
                     onBackClick = {
                         navController.navigateUp()
                     },
                     onScheduleCreated = { schedule ->
-                        // Add to VM, then go back to the schedule list
                         sleepViewModel.addSchedule(schedule)
                         navController.navigateUp()
                     }
                 )
             }
 
-            // Active Sleep Session (Full-screen)
             composable(Screen.WellnessSleep.route + "/session/{scheduleId}") { backStackEntry ->
                 val scheduleId = backStackEntry.arguments?.getString("scheduleId") ?: ""
-                val sleepStartTime by sleepViewModel.sleepStartTime.collectAsState()
+                val currentSensorData by sleepViewModel.currentSensorData.collectAsState()
+                val sensorHistory by sleepViewModel.sensorHistory.collectAsState()
+                val isCalibrating by sleepViewModel.isCalibrating.collectAsState()
 
-                // Only show screen if the VM confirms session is active
                 sleepStartTime?.let { startTime ->
                     com.example.map_kelompok_b_uts.ui.sleep.SleepSessionScreen(
                         scheduleId = scheduleId,
                         sleepStartTime = startTime,
+                        currentSensorData = currentSensorData,
+                        sensorHistory = sensorHistory,
+                        isCalibrating = isCalibrating,
                         onWakeUp = { durationMinutes ->
                             sleepViewModel.endSleepSession(durationMinutes)
-                            // Go to results, removing session screen from back stack
-                            navController.navigate(Screen.WellnessSleep.route + "/results/$durationMinutes") {
-                                popUpTo(Screen.WellnessSleep.route + "/schedule")
+                            navController.navigate(Screen.WellnessSleep.route + "/results") {
+                                popUpTo(Screen.Dashboard.route) {
+                                    inclusive = false
+                                }
+                                launchSingleTop = true
                             }
                         }
                     )
                 }
             }
 
-            // Sleep Results
-            composable(Screen.WellnessSleep.route + "/results/{durationMinutes}") { backStackEntry ->
-                val durationMinutes = backStackEntry.arguments?.getString("durationMinutes")?.toLongOrNull() ?: 0L
+            composable(Screen.WellnessSleep.route + "/results") {
+                val latestHistory = sleepHistory.firstOrNull()
 
-                com.example.map_kelompok_b_uts.ui.sleep.SleepResultsScreen(
-                    sleepDurationMinutes = durationMinutes,
-                    onDismiss = {
-                        // Go back to the main sleep detail screen
-                        navController.navigate(Screen.WellnessSleep.route) {
-                            popUpTo(Screen.WellnessSleep.route) {
-                                inclusive = false
+                if (latestHistory != null) {
+                    com.example.map_kelompok_b_uts.ui.sleep.SleepResultsScreen(
+                        sleepHistory = latestHistory,
+                        onDismiss = {
+                            navController.navigate(Screen.Dashboard.route) {
+                                popUpTo(Screen.Dashboard.route) {
+                                    inclusive = true
+                                }
+                                launchSingleTop = true
                             }
                         }
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            CircularProgressIndicator()
+                            Text(
+                                text = "Processing sleep data...",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
                     }
-                )
+                }
             }
 
-            // Energy Detail
             composable(Screen.WellnessEnergy.route) {
                 com.example.map_kelompok_b_uts.ui.energy.EnergyLevelScreen(
                     onBackClick = {
@@ -335,7 +562,6 @@ fun MainMenuContent(
                 )
             }
 
-            // Energy Tracking (Steps)
             composable(Screen.WellnessEnergy.route + "/tracking") {
                 com.example.map_kelompok_b_uts.ui.energy.EnergyTrackingScreen(
                     onBackClick = {
@@ -343,8 +569,6 @@ fun MainMenuContent(
                     }
                 )
             }
-
-            /*---------------- Profile Sub-Screens ----------------*/
 
             composable(Screen.Settings.route) {
                 SettingsScreen(
@@ -364,22 +588,3 @@ fun MainMenuContent(
         }
     }
 }
-
-/*================================== More Explanation ================================== */
-/*
- * 1. enableEdgeToEdge: API to make app display full-screen, behind system bars.
- *
- * 2. AndroidThreeTen: A library that backports Java 8 time APIs (LocalDate, etc.) to older Android.
- *
- * 3. collectAsStateWithLifecycle: Collects a Flow as State, aware of lifecycle (e.g., pauses on background).
- *
- * 4. LaunchedEffect(key): A composable that runs a coroutine when 'key' changes.
- *
- * 5. Scaffold: A standard M3 layout component providing slots for top bar, bottom bar, content, etc.
- *
- * 6. NavHost: Composable that defines a navigation graph; swaps content based on routes.
- *
- * 7. launchSingleTop = true: Prevents re-creating a screen if it's already at the top of the stack.
- *
- * 8. popUpTo: Navigation action to remove screens from the back stack up to a specific route.
- */

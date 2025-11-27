@@ -1,31 +1,44 @@
 package com.example.map_kelompok_b_uts.data.repo
 
 import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.*
-import androidx.datastore.preferences.preferencesDataStore
+import android.util.Log
 import com.google.firebase.auth.*
-import kotlinx.coroutines.flow.*
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
-
-val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 class AuthRepository(private val context: Context) {
 
     private val firebaseAuth = FirebaseAuth.getInstance()
-    private val rememberMeKey = booleanPreferencesKey("remember_me")
+    private val firestore = FirebaseFirestore.getInstance()
 
     val currentUser: FirebaseUser?
         get() = firebaseAuth.currentUser
 
-    val isRememberMeEnabled: Flow<Boolean> = context.dataStore.data
-        .map { preferences ->
-            preferences[rememberMeKey] ?: false
-        }
+    suspend fun signInWithEmailOrUsername(emailOrUsername: String, password: String): Result<FirebaseUser> {
+        return try {
+            val email = if (emailOrUsername.contains("@")) {
+                emailOrUsername
+            } else {
+                val querySnapshot = firestore.collection("users")
+                    .whereEqualTo("username", emailOrUsername.lowercase())
+                    .limit(1)
+                    .get()
+                    .await()
 
-    suspend fun setRememberMe(enabled: Boolean) {
-        context.dataStore.edit { preferences ->
-            preferences[rememberMeKey] = enabled
+                if (querySnapshot.isEmpty) {
+                    return Result.failure(Exception("Username not found"))
+                }
+
+                querySnapshot.documents[0].getString("email")
+                    ?: return Result.failure(Exception("Email not found for this username"))
+            }
+
+            val result = firebaseAuth.signInWithEmailAndPassword(email, password).await()
+            result.user?.let {
+                Result.success(it)
+            } ?: Result.failure(Exception("Sign in failed: User is null"))
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
@@ -83,6 +96,56 @@ class AuthRepository(private val context: Context) {
             val isVerified = currentUser?.isEmailVerified ?: false
             Result.success(isVerified)
         } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun checkUserProfileExists(userId: String): Result<Boolean> {
+        return try {
+            Log.d("AuthRepository", "Checking if user profile exists for: $userId")
+            val document = firestore.collection("users")
+                .document(userId)
+                .get()
+                .await()
+            val exists = document.exists()
+            Log.d("AuthRepository", "User profile exists: $exists")
+            Result.success(exists)
+        } catch (e: Exception) {
+            Log.e("AuthRepository", "Error checking user profile", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun isProfileCompleted(userId: String): Result<Boolean> {
+        return try {
+            Log.d("AuthRepository", "Checking if profile is completed for: $userId")
+
+            // First check the profileCompleted field in main user document
+            val userDocument = firestore.collection("users")
+                .document(userId)
+                .get()
+                .await()
+
+            val profileCompletedFlag = userDocument.getBoolean("profileCompleted") ?: false
+            Log.d("AuthRepository", "profileCompleted flag: $profileCompletedFlag")
+
+            // Also check if health_data exists (backup check)
+            val healthDocument = firestore.collection("users")
+                .document(userId)
+                .collection("health_data")
+                .document("profile")
+                .get()
+                .await()
+
+            val healthDataExists = healthDocument.exists()
+            Log.d("AuthRepository", "Health data exists: $healthDataExists")
+
+            val isCompleted = profileCompletedFlag || healthDataExists
+            Log.d("AuthRepository", "Final profile completed status: $isCompleted")
+
+            Result.success(isCompleted)
+        } catch (e: Exception) {
+            Log.e("AuthRepository", "Error checking profile completion", e)
             Result.failure(e)
         }
     }

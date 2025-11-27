@@ -55,9 +55,11 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
 
     // Firebase
-    implementation(platform(libs.firebase.bom))
+    implementation(platform("com.google.firebase:firebase-bom:34.5.0"))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.analytics)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.appcheck.debug)
 
     // Google Sign In
     implementation(libs.play.services.auth)
@@ -65,6 +67,7 @@ dependencies {
 
     // ViewModel
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
 
     // Navigation
     implementation(libs.androidx.navigation.compose)

@@ -31,17 +31,11 @@ import org.threeten.bp.format.DateTimeFormatter
 import org.threeten.bp.format.TextStyle
 import java.util.*
 
-/**
- * A data class to hold the indicator status for a calendar day.
- */
 private data class ScheduleIndicators(
     val hasOneTime: Boolean,
     val hasRecurring: Boolean
 )
 
-/**
- * A screen for managing sleep schedules.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SleepScheduleScreen(
@@ -51,14 +45,18 @@ fun SleepScheduleScreen(
     viewModel: SleepViewModel = viewModel()
 ) {
     val schedules by viewModel.sleepSchedules.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
+    val errorMessage by viewModel.errorMessage.collectAsState()
+    val notificationPreferences by viewModel.notificationPreferences.collectAsState()
+
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var showDeleteConfirmation by remember { mutableStateOf<String?>(null) }
+    var showNotificationSettings by remember { mutableStateOf(false) }
 
-    // A memoized, derived state that filters the schedules based on the selected calendar date.
     val filteredSchedules by remember(selectedDate, schedules) {
         derivedStateOf {
             schedules.filter { schedule ->
-                if (schedule.isEnabled) { // Only consider enabled schedules
+                if (schedule.isEnabled) {
                     if (schedule.isRecurring) {
                         val dayOfWeekInt = selectedDate.dayOfWeek.value
                         schedule.recurringDays.contains(dayOfWeekInt)
@@ -68,7 +66,7 @@ fun SleepScheduleScreen(
                 } else {
                     false
                 }
-            }.sortedBy { it.sleepFrom } // Sort them by time for display
+            }.sortedBy { it.sleepFrom }
         }
     }
 
@@ -79,6 +77,21 @@ fun SleepScheduleScreen(
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showNotificationSettings = true }) {
+                        Icon(
+                            imageVector = if (notificationPreferences.isEnabled)
+                                Icons.Default.Notifications
+                            else
+                                Icons.Default.NotificationsOff,
+                            contentDescription = "Notification Settings",
+                            tint = if (notificationPreferences.isEnabled)
+                                MaterialTheme.colorScheme.primary
+                            else
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -96,41 +109,75 @@ fun SleepScheduleScreen(
             }
         }
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp)
-        ) {
-            Spacer(modifier = Modifier.height(8.dp))
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(horizontal = 16.dp)
+            ) {
+                Spacer(modifier = Modifier.height(8.dp))
 
-            DateSelectorSection(
-                selectedDate = selectedDate,
-                onDateChange = { selectedDate = it },
-                schedules = schedules
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = "Schedule for ${formatDateShort(selectedDate)}",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-
-            if (filteredSchedules.isEmpty()) {
-                EmptyScheduleState(hasSchedulesOverall = schedules.isNotEmpty())
-            } else {
-                ScheduleList(
-                    schedules = filteredSchedules,
-                    selectedDate = selectedDate, // Pass the selected date down
-                    onStartSleep = onStartSleepClick,
-                    onDelete = { scheduleId -> showDeleteConfirmation = scheduleId }
+                DateSelectorSection(
+                    selectedDate = selectedDate,
+                    onDateChange = { selectedDate = it },
+                    schedules = schedules
                 )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Text(
+                    text = "Schedule for ${formatDateShort(selectedDate)}",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+
+                if (isLoading && schedules.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                } else if (filteredSchedules.isEmpty()) {
+                    EmptyScheduleState(hasSchedulesOverall = schedules.isNotEmpty())
+                } else {
+                    ScheduleList(
+                        schedules = filteredSchedules,
+                        selectedDate = selectedDate,
+                        onStartSleep = onStartSleepClick,
+                        onDelete = { scheduleId -> showDeleteConfirmation = scheduleId }
+                    )
+                }
+            }
+
+            errorMessage?.let { message ->
+                Snackbar(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp),
+                    action = {
+                        TextButton(onClick = { viewModel.clearError() }) {
+                            Text("Dismiss")
+                        }
+                    }
+                ) {
+                    Text(message)
+                }
             }
         }
+    }
+
+    if (showNotificationSettings) {
+        NotificationSettingsDialog(
+            currentPreferences = notificationPreferences,
+            onDismiss = { showNotificationSettings = false },
+            onSave = { preferences ->
+                viewModel.updateNotificationPreferences(preferences)
+            }
+        )
     }
 
     showDeleteConfirmation?.let { scheduleId ->
@@ -155,9 +202,6 @@ fun SleepScheduleScreen(
     }
 }
 
-/**
- * A swipeable, horizontal pager that displays dates of the week.
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DateSelectorSection(
@@ -200,10 +244,6 @@ private fun DateSelectorSection(
     }
 }
 
-
-/**
- * A single chip representing a day in the `DateSelectorSection`.
- */
 @Composable
 private fun DateChip(
     date: LocalDate,
@@ -240,7 +280,7 @@ private fun DateChip(
                 color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
             )
             if (isSelected) {
-                Spacer(modifier = Modifier.height(10.dp)) // Maintain size for selected item
+                Spacer(modifier = Modifier.height(10.dp))
             } else {
                 IndicatorSection(scheduleIndicators = scheduleIndicators)
             }
@@ -248,9 +288,6 @@ private fun DateChip(
     }
 }
 
-/**
- * Displays indicator dots below a date based on schedule types.
- */
 @Composable
 private fun IndicatorSection(scheduleIndicators: ScheduleIndicators) {
     Row(
@@ -260,20 +297,15 @@ private fun IndicatorSection(scheduleIndicators: ScheduleIndicators) {
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Show a dot for one-time schedules
         if (scheduleIndicators.hasOneTime) {
             IndicatorDot(color = MaterialTheme.colorScheme.secondary)
         }
-        // Show a dot for recurring schedules
         if (scheduleIndicators.hasRecurring) {
             IndicatorDot(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
         }
     }
 }
 
-/**
- * A small, circular, colored dot used as an indicator.
- */
 @Composable
 private fun IndicatorDot(color: Color) {
     Box(
@@ -284,9 +316,6 @@ private fun IndicatorDot(color: Color) {
     )
 }
 
-/**
- * A lazy list that displays sleep schedules for the selected day.
- */
 @Composable
 private fun ScheduleList(
     schedules: List<SleepSchedule>,
@@ -309,9 +338,6 @@ private fun ScheduleList(
     }
 }
 
-/**
- * A card displaying details of a single `SleepSchedule`.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ScheduleCard(
@@ -324,13 +350,11 @@ private fun ScheduleCard(
     LaunchedEffect(Unit) {
         while (true) {
             currentTime = LocalDateTime.now()
-            delay(60000) // Update every minute
+            delay(60000)
         }
     }
 
-    // Determine the full date and time of the schedule
     val scheduledDateTime = LocalDateTime.of(selectedDate, schedule.sleepFrom)
-    // Check if the current time is after the scheduled time
     val isExpired = currentTime.isAfter(scheduledDateTime)
 
     val dismissState = rememberSwipeToDismissBoxState()
@@ -400,7 +424,6 @@ private fun ScheduleCard(
 
                         Spacer(modifier = Modifier.height(2.dp))
 
-                        // Determine the status text and color based on enabled and expired state
                         val statusText = when {
                             !schedule.isEnabled -> "Disabled"
                             isExpired -> "Expired"
@@ -420,7 +443,6 @@ private fun ScheduleCard(
                     }
                 }
 
-                // Show button only if the schedule is enabled AND not expired
                 if (schedule.isEnabled && !isExpired) {
                     Button(
                         onClick = onStartSleep,
@@ -436,10 +458,6 @@ private fun ScheduleCard(
     }
 }
 
-
-/**
- * Displays a message when there are no sleep schedules to show.
- */
 @Composable
 private fun EmptyScheduleState(hasSchedulesOverall: Boolean) {
     val title = if (hasSchedulesOverall) "No Schedule For This Day" else "No Sleep Schedules"
@@ -465,9 +483,7 @@ private fun EmptyScheduleState(hasSchedulesOverall: Boolean) {
         }
     }
 }
-/**
- * Determines the types of schedule indicators for a given date.
- */
+
 private fun getScheduleIndicators(date: LocalDate, schedules: List<SleepSchedule>): ScheduleIndicators {
     val hasOneTimeSchedule = schedules.any {
         !it.isRecurring && it.specificDate == date && it.isEnabled
@@ -484,17 +500,14 @@ private fun getScheduleIndicators(date: LocalDate, schedules: List<SleepSchedule
     )
 }
 
-/** Formats a `LocalTime` into a 12-hour format string (e.g., "09:30 PM"). */
 private fun formatTime(time: LocalTime): String {
     return time.format(DateTimeFormatter.ofPattern("hh:mm a", Locale.US))
 }
 
-/** Formats a `LocalDate` into a short string (e.g., "Oct 17, 2025"). */
 private fun formatDateShort(date: LocalDate): String {
     return date.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
 }
 
-/** Formats a set of recurring day integers into a readable string. */
 private fun formatRecurringDays(days: Set<Int>): String {
     if (days.size == 7) return "Everyday"
     if (days == setOf(1, 2, 3, 4, 5)) return "Weekdays"
@@ -502,9 +515,6 @@ private fun formatRecurringDays(days: Set<Int>): String {
     return days.sorted().joinToString(", ") { DayOfWeek.fromDayNumber(it).shortName }
 }
 
-/**
- * Calculates a human-readable string for the time remaining until a scheduled time.
- */
 private fun calculateTimeUntil(
     scheduledDateTime: LocalDateTime,
     now: LocalDateTime
@@ -519,20 +529,3 @@ private fun calculateTimeUntil(
         else -> "Starting now"
     }
 }
-
-/*================================== More Explanation ================================== */
-/*
- * 1. @OptIn: Annotation to use APIs that are experimental and might change in the future.
- *
- * 2. derivedStateOf: Creates a new State object that is calculated based on other State objects; it's efficient because it only recalculates when its dependencies change.
- *
- * 3. Scaffold: A standard Material Design layout component that provides slots for top bars, FABs, drawers, etc.
- *
- * 4. HorizontalPager: A Jetpack Compose component for creating swipeable horizontal pages.
- *
- * 5. rememberPagerState: A function to create and remember the state for a HorizontalPager, tracking the current page.
- *
- * 6. LazyColumn: A vertically scrolling list that only composes and lays out the items currently visible, improving performance.
- *
- * 7. SwipeToDismissBox: A composable that makes its content dismissible via a swipe gesture.
- */

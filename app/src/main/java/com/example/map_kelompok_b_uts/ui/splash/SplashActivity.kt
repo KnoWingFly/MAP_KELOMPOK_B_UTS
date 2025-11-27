@@ -6,9 +6,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import com.example.map_kelompok_b_uts.data.local.OnboardingPreferences
@@ -16,6 +20,9 @@ import com.example.map_kelompok_b_uts.data.repo.AuthRepository
 import com.example.map_kelompok_b_uts.ui.auth.AuthActivity
 import com.example.map_kelompok_b_uts.ui.main.MainMenuActivity
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
+import com.google.firebase.FirebaseApp // <-- ADD THIS IMPORT
+import com.google.firebase.appcheck.FirebaseAppCheck // <-- ADD THIS IMPORT
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory // <-- ADD THIS IMPORT
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -39,6 +46,16 @@ class SplashActivity : ComponentActivity() {
                 }
             }
         }
+
+        // --- START OF APP CHECK FIX ---
+        // This code initializes App Check and tells it to
+        // generate a debug token in your Logcat.
+        FirebaseApp.initializeApp(this)
+        val firebaseAppCheck = FirebaseAppCheck.getInstance()
+        firebaseAppCheck.installAppCheckProviderFactory(
+            DebugAppCheckProviderFactory.getInstance()
+        )
+        // --- END OF APP CHECK FIX ---
 
         // Check status and navigate after splash screen is rendered
         lifecycleScope.launch {

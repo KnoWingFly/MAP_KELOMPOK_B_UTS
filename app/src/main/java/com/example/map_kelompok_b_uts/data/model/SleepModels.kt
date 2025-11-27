@@ -1,9 +1,9 @@
 package com.example.map_kelompok_b_uts.data.model
 
 import org.threeten.bp.LocalDate
+import org.threeten.bp.LocalDateTime
 import org.threeten.bp.LocalTime
 
-/** Data class representing sleep quality information. */
 data class SleepQuality(
     val score: Int = 80,
     val averageDuration: String = "6-8 Hours",
@@ -11,7 +11,6 @@ data class SleepQuality(
     val lastNightHours: Float = 7.5f
 )
 
-/** Data class representing a sleep schedule with recurring or one-time options. */
 data class SleepSchedule(
     val id: String = java.util.UUID.randomUUID().toString(),
     val sleepFrom: LocalTime,
@@ -21,12 +20,27 @@ data class SleepSchedule(
     val recurringDays: Set<Int> = setOf(1, 2, 3, 4, 5, 6, 7),
     val specificDate: LocalDate? = null
 ) {
-    /** Legacy time property for backward compatibility. */
     val time: LocalTime
         get() = sleepFrom
 }
 
-/** Enum class for sleep quality status levels. */
+data class SleepHistory(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val startTime: LocalDateTime,
+    val endTime: LocalDateTime,
+    val durationMinutes: Long,
+    val remMinutes: Int,
+    val deepSleepMinutes: Int,
+    val lightSleepMinutes: Int,
+    val awakeMinutes: Int,
+    val efficiency: Float,
+    val disturbances: Int,
+    val sleepCycles: Int,
+    val score: Int,
+    val category: String,
+    val timestamp: LocalDateTime = LocalDateTime.now()
+)
+
 enum class SleepStatus(val label: String, val scoreRange: IntRange) {
     EXCELLENT("Excellent", 90..100),
     GOOD("Good", 75..89),
@@ -34,14 +48,12 @@ enum class SleepStatus(val label: String, val scoreRange: IntRange) {
     POOR("Poor", 0..59);
 
     companion object {
-        /** Gets the sleep status based on score. */
         fun fromScore(score: Int): SleepStatus {
             return SleepStatus.entries.first { score in it.scoreRange }
         }
     }
 }
 
-/** Enum representing days of the week for sleep schedules. */
 enum class DayOfWeek(val dayNumber: Int, val shortName: String, val fullName: String) {
     MONDAY(1, "Mon", "Monday"),
     TUESDAY(2, "Tue", "Tuesday"),
@@ -52,7 +64,6 @@ enum class DayOfWeek(val dayNumber: Int, val shortName: String, val fullName: St
     SUNDAY(7, "Sun", "Sunday");
 
     companion object {
-        /** Gets DayOfWeek from day number. */
         fun fromDayNumber(dayNumber: Int): DayOfWeek {
             return DayOfWeek.entries.first { it.dayNumber == dayNumber }
         }

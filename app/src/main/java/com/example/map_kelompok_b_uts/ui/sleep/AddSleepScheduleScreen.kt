@@ -26,19 +26,20 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.map_kelompok_b_uts.data.model.DayOfWeek
 import com.example.map_kelompok_b_uts.data.model.SleepSchedule
 import org.threeten.bp.LocalDate
 import org.threeten.bp.LocalTime
 import org.threeten.bp.format.DateTimeFormatter
 
-/** Full-screen form for adding or editing sleep schedules with time range and recurrence options. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddSleepScheduleScreen(
     onBackClick: () -> Unit,
     onScheduleCreated: (SleepSchedule) -> Unit,
-    existingSchedule: SleepSchedule? = null
+    existingSchedule: SleepSchedule? = null,
+    viewModel: SleepViewModel = viewModel()
 ) {
     var isRecurring by remember { mutableStateOf(existingSchedule?.isRecurring ?: true) }
     var selectedDate by remember { mutableStateOf(existingSchedule?.specificDate ?: LocalDate.now()) }
@@ -52,6 +53,13 @@ fun AddSleepScheduleScreen(
     var showSleepToPicker by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
+    val isLoading by viewModel.isLoading.collectAsState()
+    val errorMessage by viewModel.errorMessage.collectAsState()
+
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let {
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -76,135 +84,162 @@ fun AddSleepScheduleScreen(
             )
         }
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(scrollState)
-                .padding(horizontal = 20.dp)
-        ) {
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Schedule Type Toggle
-            ScheduleTypeToggle(
-                isRecurring = isRecurring,
-                onTypeChange = { isRecurring = it }
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Date Selector (only for one-time schedules)
-            AnimatedVisibility(
-                visible = !isRecurring,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                Column {
-                    DateSelector(
-                        selectedDate = selectedDate,
-                        onClick = { showDatePicker = true }
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-            }
-
-            // Sleep Time Range
-            Text(
-                text = "Sleep Time",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                TimeField(
-                    label = "Sleep From",
-                    hour = sleepFromHour,
-                    minute = sleepFromMinute,
-                    onClick = { showSleepFromPicker = true },
-                    modifier = Modifier.weight(1f)
-                )
-
-                TimeField(
-                    label = "Sleep To",
-                    hour = sleepToHour,
-                    minute = sleepToMinute,
-                    onClick = { showSleepToPicker = true },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Auto Repeat Days (only for recurring schedules)
-            AnimatedVisibility(
-                visible = isRecurring,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                Column {
-                    Text(
-                        text = "Auto Repeat",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-
-                    DaySelector(
-                        selectedDays = selectedDays,
-                        onDayToggle = { day ->
-                            selectedDays = if (selectedDays.contains(day)) {
-                                selectedDays - day
-                            } else {
-                                selectedDays + day
-                            }
-                        }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // Create Button
-            Button(
-                onClick = {
-                    val schedule = SleepSchedule(
-                        id = existingSchedule?.id ?: java.util.UUID.randomUUID().toString(),
-                        sleepFrom = LocalTime.of(sleepFromHour, sleepFromMinute),
-                        sleepTo = LocalTime.of(sleepToHour, sleepToMinute),
-                        isEnabled = existingSchedule?.isEnabled ?: true,
-                        isRecurring = isRecurring,
-                        recurringDays = if (isRecurring) selectedDays else emptySet(),
-                        specificDate = if (!isRecurring) selectedDate else null
-                    )
-                    onScheduleCreated(schedule)
-                },
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary
-                )
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 20.dp)
             ) {
+                Spacer(modifier = Modifier.height(8.dp))
+
+                ScheduleTypeToggle(
+                    isRecurring = isRecurring,
+                    onTypeChange = { isRecurring = it }
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                AnimatedVisibility(
+                    visible = !isRecurring,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    Column {
+                        DateSelector(
+                            selectedDate = selectedDate,
+                            onClick = { showDatePicker = true }
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
+                    }
+                }
+
                 Text(
-                    text = if (existingSchedule != null) "Update Sleep Schedule" else "Create Sleep Schedule",
+                    text = "Sleep Time",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(bottom = 12.dp)
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    TimeField(
+                        label = "Sleep From",
+                        hour = sleepFromHour,
+                        minute = sleepFromMinute,
+                        onClick = { showSleepFromPicker = true },
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    TimeField(
+                        label = "Sleep To",
+                        hour = sleepToHour,
+                        minute = sleepToMinute,
+                        onClick = { showSleepToPicker = true },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                AnimatedVisibility(
+                    visible = isRecurring,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    Column {
+                        Text(
+                            text = "Auto Repeat",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
+
+                        DaySelector(
+                            selectedDays = selectedDays,
+                            onDayToggle = { day ->
+                                selectedDays = if (selectedDays.contains(day)) {
+                                    selectedDays - day
+                                } else {
+                                    selectedDays + day
+                                }
+                            }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                Button(
+                    onClick = {
+                        val schedule = SleepSchedule(
+                            id = existingSchedule?.id ?: java.util.UUID.randomUUID().toString(),
+                            sleepFrom = LocalTime.of(sleepFromHour, sleepFromMinute),
+                            sleepTo = LocalTime.of(sleepToHour, sleepToMinute),
+                            isEnabled = existingSchedule?.isEnabled ?: true,
+                            isRecurring = isRecurring,
+                            recurringDays = if (isRecurring) selectedDays else emptySet(),
+                            specificDate = if (!isRecurring) selectedDate else null
+                        )
+
+                        if (existingSchedule != null) {
+                            viewModel.updateSchedule(schedule)
+                        } else {
+                            viewModel.addSchedule(schedule)
+                        }
+
+                        onScheduleCreated(schedule)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary
+                    ),
+                    enabled = !isLoading
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(
+                            text = if (existingSchedule != null) "Update Sleep Schedule" else "Create Sleep Schedule",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            errorMessage?.let { message ->
+                Snackbar(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp),
+                    action = {
+                        TextButton(onClick = { viewModel.clearError() }) {
+                            Text("Dismiss")
+                        }
+                    }
+                ) {
+                    Text(message)
+                }
+            }
         }
     }
 
-    // Date Picker Dialog
     if (showDatePicker) {
         DatePickerDialog(
             selectedDate = selectedDate,
@@ -213,7 +248,6 @@ fun AddSleepScheduleScreen(
         )
     }
 
-    // Sleep From Time Picker
     if (showSleepFromPicker) {
         TimePickerDialog(
             title = "Sleep From",
@@ -227,7 +261,6 @@ fun AddSleepScheduleScreen(
         )
     }
 
-    // Sleep To Time Picker
     if (showSleepToPicker) {
         TimePickerDialog(
             title = "Sleep To",
@@ -242,7 +275,6 @@ fun AddSleepScheduleScreen(
     }
 }
 
-/** Toggle between recurring and one-time schedule types. */
 @Composable
 private fun ScheduleTypeToggle(
     isRecurring: Boolean,
@@ -285,7 +317,6 @@ private fun ScheduleTypeToggle(
     }
 }
 
-/** Individual toggle button for schedule type selection. */
 @Composable
 private fun ToggleButton(
     text: String,
@@ -325,7 +356,6 @@ private fun ToggleButton(
     }
 }
 
-/** Date selector field showing selected date. */
 @Composable
 private fun DateSelector(
     selectedDate: LocalDate,
@@ -386,7 +416,6 @@ private fun DateSelector(
     }
 }
 
-/** Time input field displaying selected time. */
 @Composable
 private fun TimeField(
     label: String,
@@ -451,7 +480,6 @@ private fun TimeField(
     }
 }
 
-/** Grid of day selection buttons for recurring schedules. */
 @Composable
 private fun DaySelector(
     selectedDays: Set<Int>,
@@ -521,7 +549,6 @@ private fun DaySelector(
     }
 }
 
-/** Individual day selection button. */
 @Composable
 private fun DayButton(
     day: DayOfWeek,
@@ -534,16 +561,13 @@ private fun DayButton(
             .height(56.dp)
             .clickable(onClick = onToggle),
         shape = RoundedCornerShape(14.dp),
-        // If selected, fill with primary color. If not, make it transparent.
         color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        // If not selected, show an outline border.
         border = if (!isSelected) {
             BorderStroke(
                 1.dp,
                 MaterialTheme.colorScheme.outline
             )
         } else null,
-        // Add a slight shadow only when selected.
         shadowElevation = if (isSelected) 4.dp else 0.dp
     ) {
         Box(
@@ -554,14 +578,12 @@ private fun DayButton(
                 text = day.fullName,
                 fontSize = 15.sp,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                // Change text color for better contrast based on selection.
                 color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
             )
         }
     }
 }
 
-/** Date picker dialog with simple date selection. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DatePickerDialog(
@@ -604,7 +626,6 @@ private fun DatePickerDialog(
     }
 }
 
-/** Time picker dialog with wheel-style time selection. */
 @Composable
 private fun TimePickerDialog(
     title: String,
@@ -691,7 +712,6 @@ private fun TimePickerDialog(
     )
 }
 
-/** Custom time picker wheel for hour/minute selection. */
 @Composable
 private fun TimePickerWheel(
     value: Int,
@@ -750,28 +770,13 @@ private fun TimePickerWheel(
     }
 }
 
-/** Formats date to readable string. */
 private fun formatDate(date: LocalDate): String {
     val formatter = DateTimeFormatter.ofPattern("MMMM dd, yyyy")
     return date.format(formatter)
 }
 
-/** Formats time to 12-hour display format. */
 @SuppressLint("DefaultLocale")
 private fun formatTimeDisplay(hour: Int, minute: Int): String {
     val displayHour = if (hour == 0) 12 else if (hour > 12) hour - 12 else hour
     return String.format("%02d:%02d", displayHour, minute)
 }
-
-/*================================== More Explanation ================================== */
-/*
- * 1. AnimatedVisibility: A composable that animates its content's appearance and disappearance.
- *
- * 2. rememberDatePickerState: A state object for the Material3 DatePicker, holding the selected date.
- *
- * 3. LocalDate / LocalTime: Classes from the ThreeTenABP library for handling dates and times without time-zone information.
- *
- * 4. Modifier.weight(1f): Assigns equal available space to composables within a Row or Column.
- *
- * 5. Set<Int>: A collection that holds unique items. Used here for selected days to avoid duplicates.
- */

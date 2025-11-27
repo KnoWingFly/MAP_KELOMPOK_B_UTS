@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -31,32 +32,36 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.map_kelompok_b_uts.data.model.EnergyHistory
 import com.example.map_kelompok_b_uts.data.model.EnergyMetrics
+import com.example.map_kelompok_b_uts.services.StepCounterService
 
-/*================================== Energy Tracking Screen ================================== */
-
-/**
- * Main screen for displaying and managing energy/activity metrics.
- * It can toggle between the live tracking view and the history view.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EnergyTrackingScreen(
     onBackClick: () -> Unit,
     viewModel: EnergyViewModel = viewModel()
 ) {
-    // Collect states from the ViewModel, UI will recompose on changes
+    val context = LocalContext.current
     val metrics by viewModel.currentMetrics.collectAsState()
     val history by viewModel.energyHistory.collectAsState()
+    val notificationEnabled by viewModel.notificationEnabled.collectAsState()
 
-    // State to toggle between main view and history view
     var showHistory by remember { mutableStateOf(false) }
-
-    // State for the initial screen fade-in animation
+    var showSettings by remember { mutableStateOf(false) }
     var isVisible by remember { mutableStateOf(false) }
 
-    // Trigger the animation once when the composable enters the composition
     LaunchedEffect(Unit) {
         isVisible = true
+        if (!StepCounterService.isServiceRunning()) {
+            StepCounterService.startService(context)
+        }
+    }
+
+    if (showSettings) {
+        SettingsDialog(
+            notificationEnabled = notificationEnabled,
+            onNotificationToggle = { viewModel.toggleNotification(it) },
+            onDismiss = { showSettings = false }
+        )
     }
 
     AnimatedVisibility(
@@ -81,18 +86,16 @@ fun EnergyTrackingScreen(
                         }
                     },
                     actions = {
-                        // Button to toggle the history view
                         IconButton(onClick = { showHistory = !showHistory }) {
                             Icon(
                                 imageVector = if (showHistory) Icons.Default.Close else Icons.Default.History,
                                 contentDescription = "History"
                             )
                         }
-                        // Button to reset today's metrics
-                        IconButton(onClick = { viewModel.resetMetrics() }) {
+                        IconButton(onClick = { showSettings = true }) {
                             Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Reset"
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Settings"
                             )
                         }
                     },
@@ -102,7 +105,6 @@ fun EnergyTrackingScreen(
                 )
             }
         ) { paddingValues ->
-            // Conditionally display the correct view based on state
             if (showHistory) {
                 HistoryView(
                     history = history,
@@ -118,17 +120,43 @@ fun EnergyTrackingScreen(
     }
 }
 
-/*================================== Main View Components ================================== */
+@Composable
+private fun SettingsDialog(
+    notificationEnabled: Boolean,
+    onNotificationToggle: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Activity Tracking Settings") },
+        text = {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Show Notification")
+                    Switch(
+                        checked = notificationEnabled,
+                        onCheckedChange = onNotificationToggle
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        }
+    )
+}
 
-/**
- * Displays the main dashboard with cards for each of today's metrics.
- */
 @Composable
 private fun MainTrackingView(
     metrics: EnergyMetrics,
     modifier: Modifier = Modifier
 ) {
-    // LazyColumn is used for efficient scrolling, especially with many items
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -138,7 +166,7 @@ private fun MainTrackingView(
     ) {
         item {
             Text(
-                text = "Today's Goal",
+                text = "Today's Activity",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -154,30 +182,26 @@ private fun MainTrackingView(
         }
 
         item {
-            DurationCard(
-                minutes = metrics.durationMinutes,
-                seconds = metrics.durationSeconds
-            )
-        }
-
-        item {
             DistanceCard(distance = metrics.distanceKm)
         }
 
         item {
             CaloriesCard(calories = metrics.caloriesKcal)
         }
+
+        item {
+            DurationCard(
+                minutes = metrics.durationMinutes,
+                seconds = metrics.durationSeconds
+            )
+        }
     }
 }
 
-/**
- * A card displaying the user's step count and progress towards their goal.
- */
 @Composable
 private fun StepsCard(stepsCount: Int, stepsGoal: Int) {
     val progress = (stepsCount.toFloat() / stepsGoal.toFloat()).coerceIn(0f, 1f)
 
-    // Animate the progress value for a smooth visual effect
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
         animationSpec = tween(1200, easing = FastOutSlowInEasing),
@@ -225,22 +249,8 @@ private fun StepsCard(stepsCount: Int, stepsGoal: Int) {
     }
 }
 
-/**
- * A card displaying the duration of the activity.
- */
 @Composable
 private fun DurationCard(minutes: Int, seconds: Int) {
-    val totalSeconds = minutes * 60 + seconds
-    val maxSeconds = 120 * 60 // Assumed max for progress calculation
-    val progress = (totalSeconds.toFloat() / maxSeconds).coerceIn(0f, 1f)
-
-    // A small delay is added to stagger the animations of the cards
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = tween(1200, delayMillis = 150, easing = FastOutSlowInEasing),
-        label = "duration_progress"
-    )
-
     MetricCard(
         icon = Icons.Default.Timer,
         iconColor = Color(0xFF2196F3),
@@ -248,42 +258,25 @@ private fun DurationCard(minutes: Int, seconds: Int) {
     ) {
         Column {
             Text(
-                text = "Duration :",
+                text = "Active Duration :",
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${minutes}m ${seconds}s",
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF2196F3)
-                    )
-                }
-                CircularProgressIndicatorCustom(
-                    progress = animatedProgress,
-                    size = 70.dp,
-                    strokeWidth = 8.dp,
-                    color = Color(0xFF2196F3),
-                    trackColor = Color(0xFF2196F3).copy(alpha = 0.2f)
-                )
-            }
+            Text(
+                text = "${minutes}m ${seconds}s",
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF2196F3)
+            )
         }
     }
 }
 
-/**
- * A card displaying the distance covered.
- */
 @SuppressLint("DefaultLocale")
 @Composable
 private fun DistanceCard(distance: Float) {
-    val maxDistance = 10f // Assumed max for progress calculation
+    val maxDistance = 10f
     val progress = (distance / maxDistance).coerceIn(0f, 1f)
 
     val animatedProgress by animateFloatAsState(
@@ -328,12 +321,9 @@ private fun DistanceCard(distance: Float) {
     }
 }
 
-/**
- * A card displaying the calories burned.
- */
 @Composable
 private fun CaloriesCard(calories: Int) {
-    val maxCalories = 500 // Assumed max for progress calculation
+    val maxCalories = 500
     val progress = (calories.toFloat() / maxCalories).coerceIn(0f, 1f)
 
     val animatedProgress by animateFloatAsState(
@@ -378,11 +368,6 @@ private fun CaloriesCard(calories: Int) {
     }
 }
 
-/*================================== Shared & History Components ================================== */
-
-/**
- * A reusable card template for displaying a single metric.
- */
 @Composable
 private fun MetricCard(
     icon: ImageVector,
@@ -433,9 +418,6 @@ private fun MetricCard(
     }
 }
 
-/**
- * A custom circular progress bar with a percentage text label in the center.
- */
 @Composable
 private fun CircularProgressIndicatorCustom(
     progress: Float,
@@ -452,27 +434,24 @@ private fun CircularProgressIndicatorCustom(
             val canvasSize = this.size.minDimension
             val radius = (canvasSize - strokeWidth.toPx()) / 2
 
-            // Draw the background track
             drawCircle(
                 color = trackColor,
                 radius = radius,
                 style = Stroke(width = strokeWidth.toPx())
             )
 
-            // Draw the progress arc
             drawArc(
                 color = color,
-                startAngle = -90f, // Start from the top
+                startAngle = -90f,
                 sweepAngle = 360f * progress,
                 useCenter = false,
                 style = Stroke(
                     width = strokeWidth.toPx(),
-                    cap = StrokeCap.Round // Rounded ends for the progress line
+                    cap = StrokeCap.Round
                 )
             )
         }
 
-        // Percentage text in the center
         Text(
             text = "${(progress * 100).toInt()}%",
             fontSize = 12.sp,
@@ -482,9 +461,6 @@ private fun CircularProgressIndicatorCustom(
     }
 }
 
-/**
- * Displays a list of historical energy/activity data.
- */
 @Composable
 private fun HistoryView(
     history: List<EnergyHistory>,
@@ -507,16 +483,12 @@ private fun HistoryView(
             )
         }
 
-        // Efficiently creates a card for each item in the history list
         items(history) { item ->
             HistoryCard(historyItem = item)
         }
     }
 }
 
-/**
- * A card representing a single day's activity from the history.
- */
 @SuppressLint("DefaultLocale")
 @Composable
 private fun HistoryCard(
@@ -581,9 +553,6 @@ private fun HistoryCard(
     }
 }
 
-/**
- * A small, compact component to display a single metric in the history card.
- */
 @Composable
 private fun HistoryMetricItem(
     icon: ImageVector,
@@ -614,20 +583,3 @@ private fun HistoryMetricItem(
         )
     }
 }
-
-/*================================== More Explanation ================================== */
-/*
- * 1. @Composable: Marks a function as a Jetpack Compose UI component.
- *
- * 2. collectAsState: Collects values from a Flow (like StateFlow) and represents them as State, which Compose can observe.
- *
- * 3. LaunchedEffect: Runs a coroutine when its key(s) change, tied to the composable's lifecycle. Used here for one-time animations.
- *
- * 4. Scaffold: A basic Material Design layout structure, providing slots for top bars, bottom bars, etc.
- *
- * 5. LazyColumn: A vertically scrolling list that only composes and lays out the currently visible items.
- *
- * 6. animateFloatAsState: Animates a float value towards a target. The UI recomposes as the value changes.
- *
- * 7. Canvas: A composable that allows for custom 2D drawing using a low-level graphics API.
- */
