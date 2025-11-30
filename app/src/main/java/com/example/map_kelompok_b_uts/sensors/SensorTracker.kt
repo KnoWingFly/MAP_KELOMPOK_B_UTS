@@ -9,6 +9,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.util.Log
+import com.example.map_kelompok_b_uts.notifications.SleepSessionService
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +34,7 @@ data class CalibrationData(
     val soundThreshold: Float
 )
 
-class SensorTracker(context: Context) : SensorEventListener {
+class SensorTracker(private val context: Context) : SensorEventListener {
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -51,9 +52,13 @@ class SensorTracker(context: Context) : SensorEventListener {
     private var trackingJob: Job? = null
     private var calibrationJob: Job? = null
     private var isTracking = false
+    private var isSleepSessionActive = false
 
     private val _isCalibrating = MutableStateFlow(false)
     val isCalibrating: StateFlow<Boolean> = _isCalibrating.asStateFlow()
+
+    private val _audioPermissionDenied = MutableStateFlow(false)
+    val audioPermissionDenied: StateFlow<Boolean> = _audioPermissionDenied.asStateFlow()
 
     // Calibration data storage
     private var calibrationData: CalibrationData? = null
@@ -74,7 +79,22 @@ class SensorTracker(context: Context) : SensorEventListener {
     private val movementHistory = mutableListOf<Float>()
     private val MOVEMENT_HISTORY_SIZE = 10
 
+    /**
+     * Set whether a sleep session is currently active
+     * This prevents the tracker from starting during sleep sessions
+     */
+    fun setSleepSessionActive(active: Boolean) {
+        isSleepSessionActive = active
+        Log.d("SensorTracker", "Sleep session active flag set to: $active")
+    }
+
     fun startTracking(coroutineScope: CoroutineScope) {
+        // Check if sleep session is active before starting tracking
+        if (isSleepSessionActive) {
+            Log.w("SensorTracker", "Cannot start tracking: Sleep session is active")
+            return
+        }
+
         if (isTracking) return
 
         isTracking = true
@@ -85,6 +105,7 @@ class SensorTracker(context: Context) : SensorEventListener {
         movementHistory.clear()
         calibrationData = null
         _isCalibrating.value = true
+        _audioPermissionDenied.value = false
 
         sensorManager.registerListener(
             this,
@@ -227,18 +248,22 @@ class SensorTracker(context: Context) : SensorEventListener {
             if (audioRecord?.state == AudioRecord.STATE_INITIALIZED) {
                 audioRecord?.startRecording()
                 Log.d("SensorTracker", "Audio recording started")
+                _audioPermissionDenied.value = false
             } else {
                 Log.e("SensorTracker", "AudioRecord not initialized properly")
                 audioRecord?.release()
                 audioRecord = null
+                _audioPermissionDenied.value = true
             }
         } catch (e: SecurityException) {
             Log.e("SensorTracker", "No audio permission", e)
             audioRecord = null
+            _audioPermissionDenied.value = true
         } catch (e: Exception) {
             Log.e("SensorTracker", "Failed to start audio recording", e)
             audioRecord?.release()
             audioRecord = null
+            _audioPermissionDenied.value = true
         }
     }
 

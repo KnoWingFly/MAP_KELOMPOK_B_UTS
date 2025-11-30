@@ -1,41 +1,94 @@
 package com.example.map_kelompok_b_uts.ui.main
 
-import androidx.lifecycle.ViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.map_kelompok_b_uts.data.repo.EnergyRepository
+import com.example.map_kelompok_b_uts.data.repo.SleepRepository
+import com.example.map_kelompok_b_uts.data.repository.HydrationRepository
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 
-/*================================== ViewModel Definition ================================== */
 /**
- * Manages the UI state for the main screen, specifically tracking the currently selected bottom navigation route.
+ * ViewModel for the main dashboard that aggregates wellness data
  */
-class MainViewModel : ViewModel() {
+class MainViewModel(application: Application) : AndroidViewModel(application) {
 
-    /*================================== State Management ================================== */
+    private val sleepRepository = SleepRepository()
+    private val hydrationRepository = HydrationRepository()
+    private val energyRepository = EnergyRepository()
 
-    // Private, mutable state for the selected route. Only ViewModel can change this.
-    private val _selectedRoute = MutableStateFlow("dashboard")
+    // Sleep data
+    private val _sleepHours = MutableStateFlow(0f)
+    val sleepHours: StateFlow<Float> = _sleepHours.asStateFlow()
 
-    // Public, read-only state exposed to the UI for observation.
-    val selectedRoute: StateFlow<String> = _selectedRoute.asStateFlow()
+    private val _sleepTarget = MutableStateFlow(8f)
+    val sleepTarget: StateFlow<Float> = _sleepTarget.asStateFlow()
 
-    /*================================== Public Functions ================================== */
-    /**
-     * Updates the currently selected navigation route.
-     */
-    fun selectRoute(route: String) {
-        _selectedRoute.value = route
+    // Hydration data
+    private val _currentCups = MutableStateFlow(0f)
+    val currentCups: StateFlow<Float> = _currentCups.asStateFlow()
+
+    private val _targetCups = MutableStateFlow(15.5f)
+    val targetCups: StateFlow<Float> = _targetCups.asStateFlow()
+
+    // Energy/Steps data
+    private val _currentSteps = MutableStateFlow(0)
+    val currentSteps: StateFlow<Int> = _currentSteps.asStateFlow()
+
+    private val _stepsGoal = MutableStateFlow(8000)
+    val stepsGoal: StateFlow<Int> = _stepsGoal.asStateFlow()
+
+    private val _distance = MutableStateFlow(0f)
+    val distance: StateFlow<Float> = _distance.asStateFlow()
+
+    private val _calories = MutableStateFlow(0)
+    val calories: StateFlow<Int> = _calories.asStateFlow()
+
+    init {
+        observeSleepData()
+        observeHydrationData()
+        observeEnergyData()
+    }
+
+    private fun observeSleepData() {
+        viewModelScope.launch {
+            sleepRepository.getSleepQuality().collect { result ->
+                result.onSuccess { quality ->
+                    _sleepHours.value = quality.lastNightHours
+                    // Target is typically 8 hours
+                    _sleepTarget.value = 8f
+                }
+            }
+        }
+    }
+
+    private fun observeHydrationData() {
+        viewModelScope.launch {
+            // Get hydration settings for target
+            val settings = hydrationRepository.getOrCreateHydrationSettings()
+            _targetCups.value = settings.targetCups
+
+            // Observe today's sessions
+            hydrationRepository.observeTodaySessions().collect { sessions ->
+                val totalCups = sessions.sumOf { it.cupsAdded.toDouble() }.toFloat()
+                _currentCups.value = totalCups
+            }
+        }
+    }
+
+    private fun observeEnergyData() {
+        viewModelScope.launch {
+            // Get steps goal
+            val goal = energyRepository.getStepsGoal()
+            _stepsGoal.value = goal
+
+            // Observe current metrics (combines Firestore + Live service data)
+            energyRepository.getCurrentMetrics().collect { metrics ->
+                _currentSteps.value = metrics.stepsCount
+                _distance.value = metrics.distanceKm
+                _calories.value = metrics.caloriesKcal
+            }
+        }
     }
 }
-
-
-/*================================== More Explanation ================================== */
-/*
- * 1. ViewModel: A class designed to store and manage UI-related data in a lifecycle-conscious way.
- *
- * 2. MutableStateFlow: A state-holder observable flow that allows its value to be updated.
- *
- * 3. StateFlow: A read-only version of MutableStateFlow, used to safely expose state to the UI.
- *
- * 4. asStateFlow(): Converts a MutableStateFlow into its read-only StateFlow counterpart.
- */

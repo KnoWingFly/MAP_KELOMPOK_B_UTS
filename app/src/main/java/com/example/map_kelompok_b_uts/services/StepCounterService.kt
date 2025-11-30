@@ -14,6 +14,7 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.map_kelompok_b_uts.R
 import com.google.firebase.auth.FirebaseAuth
@@ -92,6 +93,9 @@ class StepCounterService : Service(), SensorEventListener {
         super.onCreate()
         isRunning = true
 
+        // Save tracking state
+        saveTrackingState(true)
+
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, createMinimalNotification())
 
@@ -109,8 +113,13 @@ class StepCounterService : Service(), SensorEventListener {
         loadTodayData()
         observeNotificationPreference()
 
-        stepCounterSensor?.let {
-            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
+        // Check permission before registering sensor
+        if (checkActivityRecognitionPermission()) {
+            stepCounterSensor?.let {
+                sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
+            }
+        } else {
+            Log.w("StepCounterService", "Activity recognition permission not granted")
         }
 
         startDurationTracking()
@@ -373,10 +382,28 @@ class StepCounterService : Service(), SensorEventListener {
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
+        
+        // Save tracking state
+        saveTrackingState(false)
+        
         saveToFirestore(currentDailySteps)
         notificationListener?.remove()
         sensorManager.unregisterListener(this)
         wakeLock?.release()
         serviceScope.cancel()
+    }
+
+    private fun saveTrackingState(enabled: Boolean) {
+        val prefs = getSharedPreferences("wellness_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("step_tracking_enabled", enabled).apply()
+    }
+
+    private fun checkActivityRecognitionPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+        } else {
+            true // Permission not required on older versions
+        }
     }
 }

@@ -68,6 +68,9 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
     private val _isCalibrating = MutableStateFlow(false)
     val isCalibrating: StateFlow<Boolean> = _isCalibrating.asStateFlow()
 
+    private val _audioPermissionDenied = MutableStateFlow(false)
+    val audioPermissionDenied: StateFlow<Boolean> = _audioPermissionDenied.asStateFlow()
+
     init {
         checkActiveSession()
         observeSleepSchedules()
@@ -75,6 +78,7 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
         observeSleepHistory()
         observeNotificationPreferences()
         observeCalibrationStatus()
+        observeAudioPermission()
     }
 
     private fun checkActiveSession() {
@@ -151,6 +155,14 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun observeAudioPermission() {
+        viewModelScope.launch {
+            sensorTracker.audioPermissionDenied.collect {
+                _audioPermissionDenied.value = it
+            }
+        }
+    }
+
     fun startSleepSession(scheduleId: String) {
         val existingSession = SleepSessionService.getActiveSession(getApplication())
         if (existingSession != null && existingSession.first == scheduleId) {
@@ -164,6 +176,9 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
         val startTime = LocalDateTime.now()
         _activeSleepSessionId.value = scheduleId
         _sleepStartTime.value = startTime
+
+        // Mark sleep session as active in sensor tracker to prevent unwanted tracking
+        sensorTracker.setSleepSessionActive(true)
 
         SleepSessionService.startSession(getApplication(), scheduleId, startTime)
         sensorTracker.startTracking(viewModelScope)
@@ -189,6 +204,9 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
         val endTime = LocalDateTime.now()
 
         val sensorSnapshots = sensorTracker.stopTracking()
+
+        // Clear sleep session flag
+        sensorTracker.setSleepSessionActive(false)
 
         _activeSleepSessionId.value = null
         _sleepStartTime.value = null

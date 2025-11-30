@@ -76,10 +76,17 @@ fun DashboardScreen(
     val repository = remember { DetectionRepository(context) }
     val latestDetection by repository.historyFlow.map { it.firstOrNull() }.collectAsState(initial = null)
 
+    val mainViewModel: com.example.map_kelompok_b_uts.ui.main.MainViewModel =
+        androidx.lifecycle.viewmodel.compose.viewModel()
+    val sleepHours by mainViewModel.sleepHours.collectAsState()
+    val sleepTarget by mainViewModel.sleepTarget.collectAsState()
+    val currentCups by mainViewModel.currentCups.collectAsState()
+    val targetCups by mainViewModel.targetCups.collectAsState()
+    val currentSteps by mainViewModel.currentSteps.collectAsState()
+    val stepsGoal by mainViewModel.stepsGoal.collectAsState()
     val userInitials = remember(email) {
         email?.substringBefore("@")?.take(3)?.uppercase() ?: "U.N"
     }
-
     val moodEntries = remember {
         listOf(
             MoodEntry(LocalDate.now().minusDays(6), 4, "Great therapy session!"),
@@ -91,38 +98,42 @@ fun DashboardScreen(
         )
     }
 
-    val activities = remember {
-        listOf(
-            ActivityMetric(
-                icon = Icons.Default.LocalDrink,
-                title = "Hydration",
-                currentValue = "400 ml",
-                targetValue = "2000 ml",
-                progress = 0.2f,
-                color = Color(0xFF4FC3F7),
-                navigationRoute = "wellness/hydration"
-            ),
-            ActivityMetric(
-                icon = Icons.Default.Bedtime,
-                title = "Sleep Quality",
-                currentValue = "6.8 hour",
-                targetValue = "8 hour",
-                progress = 0.85f,
-                color = Color(0xFF9575CD),
-                navigationRoute = "wellness/sleep"
-            ),
-            ActivityMetric(
-                icon = Icons.AutoMirrored.Filled.DirectionsWalk,
-                title = "Steps",
-                currentValue = "2,354 steps",
-                targetValue = "10,000 steps",
-                progress = 0.24f,
-                color = Color(0xFF4CAF93),
-                navigationRoute = "wellness/energy"
-            )
-        )
-    }
+    val totalMl = (currentCups * 130).toInt()
+    val targetMl = (targetCups * 130).toInt()
+    val hydrationProgress = if (targetMl > 0) (totalMl.toFloat() / targetMl) else 0f
 
+    val sleepProgress = if (sleepTarget > 0) (sleepHours / sleepTarget) else 0f
+
+    val stepsProgress = if (stepsGoal > 0) (currentSteps.toFloat() / stepsGoal) else 0f
+    val activities = listOf(
+        ActivityMetric(
+            icon = Icons.Default.LocalDrink,
+            title = "Hydration",
+            currentValue = "$totalMl ml",
+            targetValue = "$targetMl ml",
+            progress = hydrationProgress.coerceIn(0f, 1f),
+            color = Color(0xFF4FC3F7),
+            navigationRoute = "wellness/hydration"
+        ),
+        ActivityMetric(
+            icon = Icons.Default.Bedtime,
+            title = "Sleep Quality",
+            currentValue = String.format("%.1f hour", sleepHours),
+            targetValue = String.format("%.0f hour", sleepTarget),
+            progress = sleepProgress.coerceIn(0f, 1f),
+            color = Color(0xFF9575CD),
+            navigationRoute = "wellness/sleep"
+        ),
+        ActivityMetric(
+            icon = Icons.AutoMirrored.Filled.DirectionsWalk,
+            title = "Steps",
+            currentValue = String.format("%,d steps", currentSteps),
+            targetValue = String.format("%,d steps", stepsGoal),
+            progress = stepsProgress.coerceIn(0f, 1f),
+            color = Color(0xFF4CAF93),
+            navigationRoute = "wellness/energy"
+        )
+    )
     DashboardScreenContent(
         userInitials = userInitials,
         moodEntries = moodEntries,
