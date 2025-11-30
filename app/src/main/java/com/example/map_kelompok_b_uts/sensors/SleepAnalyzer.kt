@@ -18,16 +18,12 @@ data class SleepAnalysisResult(
 
 object SleepAnalyzer {
 
-    private const val MOVEMENT_THRESHOLD_AWAKE = 3.0f
-    private const val MOVEMENT_THRESHOLD_LIGHT = 1.5f
-    private const val SOUND_THRESHOLD_AWAKE = 15f
-    private const val SOUND_THRESHOLD_ACTIVE = 7f
-
     private const val CYCLE_DURATION_MINUTES = 90
 
     fun analyze(
         totalMinutes: Long,
         snapshots: List<SensorSnapshot>,
+        calibrationData: CalibrationData? = null,
         userAverageSleepHours: Float = 7.5f
     ): SleepAnalysisResult {
 
@@ -40,7 +36,7 @@ object SleepAnalyzer {
             return generateFallbackResult(totalMinutes)
         }
 
-        val stages = classifySleepStages(snapshots)
+        val stages = classifySleepStages(snapshots, calibrationData)
 
         val awakeCount = stages.count { it == SleepStage.AWAKE }
         val remCount = stages.count { it == SleepStage.REM }
@@ -98,24 +94,51 @@ object SleepAnalyzer {
         )
     }
 
-    private fun classifySleepStages(snapshots: List<SensorSnapshot>): List<SleepStage> {
+    private fun classifySleepStages(
+        snapshots: List<SensorSnapshot>,
+        calibrationData: CalibrationData?
+    ): List<SleepStage> {
+        // Calculate adaptive thresholds based on calibration
+        val movementBaseline = calibrationData?.movementBaseline ?: 0.5f
+        val movementStdDev = calibrationData?.movementStdDev ?: 0.3f
+        val soundBaseline = calibrationData?.soundBaseline ?: 5f
+        val soundStdDev = calibrationData?.soundStdDev ?: 3f
+
+        // Adaptive thresholds
+        val awakeMovementThreshold = movementBaseline + (3.0f * movementStdDev)
+        val lightMovementThreshold = movementBaseline + (1.5f * movementStdDev)
+        val deepMovementThreshold = movementBaseline + (0.5f * movementStdDev)
+        
+        val awakeSoundThreshold = soundBaseline + (2.5f * soundStdDev)
+        val activeSoundThreshold = soundBaseline + (1.0f * soundStdDev)
+        val deepSoundThreshold = soundBaseline + (0.5f * soundStdDev)
+
+        Log.d("SleepAnalyzer", "Using adaptive thresholds:")
+        Log.d("SleepAnalyzer", "  Movement - Awake: $awakeMovementThreshold, Light: $lightMovementThreshold, Deep: $deepMovementThreshold")
+        Log.d("SleepAnalyzer", "  Sound - Awake: $awakeSoundThreshold, Active: $activeSoundThreshold, Deep: $deepSoundThreshold")
+
         return snapshots.map { snapshot ->
             when {
-                snapshot.movementIntensity > MOVEMENT_THRESHOLD_AWAKE ||
-                        snapshot.soundLevel > SOUND_THRESHOLD_AWAKE -> {
+                // AWAKE: high movement OR loud sound
+                snapshot.movementIntensity > awakeMovementThreshold ||
+                        snapshot.soundLevel > awakeSoundThreshold -> {
                     SleepStage.AWAKE
                 }
 
-                snapshot.movementIntensity < 0.3f && snapshot.soundLevel < 2f -> {
+                // DEEP: very low movement AND very quiet
+                snapshot.movementIntensity < deepMovementThreshold && 
+                        snapshot.soundLevel < deepSoundThreshold -> {
                     SleepStage.DEEP
                 }
 
-                snapshot.movementIntensity < MOVEMENT_THRESHOLD_LIGHT &&
-                        snapshot.soundLevel > SOUND_THRESHOLD_ACTIVE &&
-                        snapshot.soundLevel < SOUND_THRESHOLD_AWAKE -> {
+                // REM: low movement but moderate sound activity
+                snapshot.movementIntensity < lightMovementThreshold &&
+                        snapshot.soundLevel > activeSoundThreshold &&
+                        snapshot.soundLevel < awakeSoundThreshold -> {
                     SleepStage.REM
                 }
 
+                // LIGHT: everything else
                 else -> {
                     SleepStage.LIGHT
                 }
@@ -124,13 +147,19 @@ object SleepAnalyzer {
     }
 
     private fun countDisturbances(snapshots: List<SensorSnapshot>): Int {
+        if (snapshots.size < 3) return 0
+        
         var count = 0
-        for (i in 1 until snapshots.size) {
-            val prev = snapshots[i - 1]
+        
+        // Calculate moving average for comparison (more stable than single previous value)
+        for (i in 2 until snapshots.size) {
+            val recentMovement = (snapshots[i-2].movementIntensity + snapshots[i-1].movementIntensity) / 2
+            val recentSound = (snapshots[i-2].soundLevel + snapshots[i-1].soundLevel) / 2
             val curr = snapshots[i]
 
-            val movementSpike = curr.movementIntensity > prev.movementIntensity + 2.0f
-            val soundSpike = curr.soundLevel > prev.soundLevel + 10f
+            // Detect significant spikes relative to recent average
+            val movementSpike = curr.movementIntensity > recentMovement + 2.5f
+            val soundSpike = curr.soundLevel > recentSound + 12f
 
             if (movementSpike || soundSpike) {
                 count++
