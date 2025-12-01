@@ -380,12 +380,10 @@ fun MainMenuContent(
                         }
                     },
                     onNavigateToWellness = { wellnessRoute ->
-                        navController.navigate(Screen.Wellness.route) {
-                            popUpTo(navController.graph.startDestinationId) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
                         navController.navigate(wellnessRoute) {
+                            popUpTo(Screen.Dashboard.route) {
+                                inclusive = false
+                            }
                             launchSingleTop = true
                         }
                     }
