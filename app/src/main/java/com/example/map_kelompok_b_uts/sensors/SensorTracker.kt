@@ -9,7 +9,6 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.util.Log
-import com.example.map_kelompok_b_uts.notifications.SleepSessionService
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,7 +59,6 @@ class SensorTracker(private val context: Context) : SensorEventListener {
     private val _audioPermissionDenied = MutableStateFlow(false)
     val audioPermissionDenied: StateFlow<Boolean> = _audioPermissionDenied.asStateFlow()
 
-    // Calibration data storage
     private var calibrationData: CalibrationData? = null
     private val soundCalibrationReadings = mutableListOf<Float>()
     private val movementCalibrationReadings = mutableListOf<Float>()
@@ -71,7 +69,6 @@ class SensorTracker(private val context: Context) : SensorEventListener {
     private val MOVEMENT_SENSITIVITY_MULTIPLIER = 2.5f
     private val SOUND_SENSITIVITY_MULTIPLIER = 2.0f
 
-    // Movement tracking with smoothing
     private var lastAccelX = 0f
     private var lastAccelY = 0f
     private var lastAccelZ = 0f
@@ -79,17 +76,12 @@ class SensorTracker(private val context: Context) : SensorEventListener {
     private val movementHistory = mutableListOf<Float>()
     private val MOVEMENT_HISTORY_SIZE = 10
 
-    /**
-     * Set whether a sleep session is currently active
-     * This prevents the tracker from starting during sleep sessions
-     */
     fun setSleepSessionActive(active: Boolean) {
         isSleepSessionActive = active
         Log.d("SensorTracker", "Sleep session active flag set to: $active")
     }
 
     fun startTracking(coroutineScope: CoroutineScope) {
-        // Check if sleep session is active before starting tracking
         if (isSleepSessionActive) {
             Log.w("SensorTracker", "Cannot start tracking: Sleep session is active")
             return
@@ -120,13 +112,11 @@ class SensorTracker(private val context: Context) : SensorEventListener {
             Log.d("SensorTracker", "Starting calibration for movement and sound (1 minute)...")
 
             while (System.currentTimeMillis() < endTime && isTracking) {
-                // Capture sound level
                 val soundLevel = getCurrentSoundLevel(isCalibrating = true)
                 if (soundLevel > 0) {
                     soundCalibrationReadings.add(soundLevel)
                 }
 
-                // Capture movement intensity
                 if (currentMovementIntensity > 0) {
                     movementCalibrationReadings.add(currentMovementIntensity)
                 }
@@ -134,7 +124,6 @@ class SensorTracker(private val context: Context) : SensorEventListener {
                 delay(CALIBRATION_INTERVAL_MS)
             }
 
-            // Calculate calibration baselines and thresholds
             calibrationData = calculateCalibrationData()
 
             _isCalibrating.value = false
@@ -151,32 +140,30 @@ class SensorTracker(private val context: Context) : SensorEventListener {
     }
 
     private fun calculateCalibrationData(): CalibrationData {
-        // Movement calibration
         val movementBaseline = if (movementCalibrationReadings.isNotEmpty()) {
             movementCalibrationReadings.average().toFloat()
         } else {
-            0.2f // default baseline
+            0.2f
         }
 
         val movementStdDev = if (movementCalibrationReadings.size > 1) {
             calculateStdDev(movementCalibrationReadings, movementBaseline)
         } else {
-            0.3f // default std dev
+            0.3f
         }
 
         val movementThreshold = movementBaseline + (MOVEMENT_SENSITIVITY_MULTIPLIER * movementStdDev)
 
-        // Sound calibration using percentile
         val soundBaseline = if (soundCalibrationReadings.isNotEmpty()) {
             calculatePercentile(soundCalibrationReadings, SOUND_PERCENTILE)
         } else {
-            5f // default baseline
+            5f
         }
 
         val soundStdDev = if (soundCalibrationReadings.size > 1) {
             calculateStdDev(soundCalibrationReadings, soundBaseline)
         } else {
-            3f // default std dev
+            3f
         }
 
         val soundThreshold = soundBaseline + (SOUND_SENSITIVITY_MULTIPLIER * soundStdDev)
@@ -283,11 +270,9 @@ class SensorTracker(private val context: Context) : SensorEventListener {
         val rawSoundLevel = getCurrentSoundLevel(isCalibrating = false)
         val calData = calibrationData
 
-        // Use calibrated baseline for relative sound level
         val soundBaseline = calData?.soundBaseline ?: 0f
         val relativeSoundLevel = (rawSoundLevel - soundBaseline).coerceAtLeast(0f)
 
-        // Get smoothed movement intensity
         val smoothedMovement = if (movementHistory.isNotEmpty()) {
             movementHistory.average().toFloat()
         } else {
@@ -302,10 +287,10 @@ class SensorTracker(private val context: Context) : SensorEventListener {
         snapshots.add(snapshot)
         _snapshotsFlow.value = snapshots.toList()
 
-        Log.d("SensorTracker", "Snapshot: movement=${smoothedMovement}, " +
-                "raw_sound=${rawSoundLevel}, " +
-                "baseline=${soundBaseline}, " +
-                "rel_sound=${relativeSoundLevel}")
+        Log.d("SensorTracker", "Snapshot: movement=$smoothedMovement, " +
+                "raw_sound=$rawSoundLevel, " +
+                "baseline=$soundBaseline, " +
+                "rel_sound=$relativeSoundLevel")
     }
 
     private fun getCurrentSoundLevel(isCalibrating: Boolean): Float {
@@ -316,7 +301,6 @@ class SensorTracker(private val context: Context) : SensorEventListener {
             val readSize = audioRecord.read(buffer, 0, bufferSize)
 
             if (readSize > 0) {
-                // Use RMS instead of max amplitude for more stable reading
                 var sumSquares = 0.0
                 for (i in 0 until readSize) {
                     val sample = buffer[i].toDouble()
@@ -362,7 +346,6 @@ class SensorTracker(private val context: Context) : SensorEventListener {
 
             val movement = sqrt(deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ)
 
-            // Get adaptive threshold from calibration
             val threshold = calibrationData?.movementThreshold ?: 0.5f
 
             currentMovementIntensity = if (movement > threshold) {
@@ -371,7 +354,6 @@ class SensorTracker(private val context: Context) : SensorEventListener {
                 currentMovementIntensity * 0.9f
             }
 
-            // Add to moving average buffer
             movementHistory.add(currentMovementIntensity)
             if (movementHistory.size > MOVEMENT_HISTORY_SIZE) {
                 movementHistory.removeAt(0)
@@ -383,8 +365,7 @@ class SensorTracker(private val context: Context) : SensorEventListener {
         }
     }
 
-    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
-    }
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     fun getSnapshots(): List<SensorSnapshot> = snapshots.toList()
 

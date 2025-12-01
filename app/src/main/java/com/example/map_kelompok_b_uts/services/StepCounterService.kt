@@ -26,11 +26,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.core.content.edit
 
 class StepCounterService : Service(), SensorEventListener {
 
@@ -61,17 +61,14 @@ class StepCounterService : Service(), SensorEventListener {
     private val CHANNEL_ID = "StepCounterChannel"
     private val NOTIFICATION_ID = 1001
     private val IDLE_THRESHOLD = 30000L
-    private val SAVE_INTERVAL = 10000L // Save every 10 seconds
+    private val SAVE_INTERVAL = 10000L
 
     companion object {
         private var isRunning = false
 
-        // --- LIVE DATA BRIDGE ---
-        // These allows the UI to see data INSTANTLY without waiting for Firestore
         val liveSteps = MutableStateFlow(0)
         val liveDistance = MutableStateFlow(0f)
         val liveCalories = MutableStateFlow(0)
-        // ------------------------
 
         fun isServiceRunning(): Boolean = isRunning
 
@@ -93,7 +90,6 @@ class StepCounterService : Service(), SensorEventListener {
         super.onCreate()
         isRunning = true
 
-        // Save tracking state
         saveTrackingState(true)
 
         createNotificationChannel()
@@ -113,7 +109,6 @@ class StepCounterService : Service(), SensorEventListener {
         loadTodayData()
         observeNotificationPreference()
 
-        // Check permission before registering sensor
         if (checkActivityRecognitionPermission()) {
             stepCounterSensor?.let {
                 sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
@@ -153,7 +148,6 @@ class StepCounterService : Service(), SensorEventListener {
                         isMoving = true
                     }
 
-                    // Update Notification AND Live Data Bridge
                     updateNotificationAndLiveState(currentDailySteps)
 
                     if (System.currentTimeMillis() - lastSaveTime > SAVE_INTERVAL) {
@@ -239,8 +233,6 @@ class StepCounterService : Service(), SensorEventListener {
                 }
 
                 isDataLoaded = true
-
-                // Initialize Live State with loaded data
                 updateNotificationAndLiveState(currentDailySteps)
             }
             .addOnFailureListener {
@@ -287,12 +279,10 @@ class StepCounterService : Service(), SensorEventListener {
         val distance = calculateDistance(steps)
         val calories = calculateCalories(steps, activeMovementDuration)
 
-        // 1. Update Live Variables (Instant UI Sync)
         liveSteps.value = steps
         liveDistance.value = distance
         liveCalories.value = calories
 
-        // 2. Update Notification
         if (showNotification) {
             val notification = createNotification(steps, distance, calories)
             val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -383,7 +373,6 @@ class StepCounterService : Service(), SensorEventListener {
         super.onDestroy()
         isRunning = false
         
-        // Save tracking state
         saveTrackingState(false)
         
         saveToFirestore(currentDailySteps)
@@ -395,7 +384,7 @@ class StepCounterService : Service(), SensorEventListener {
 
     private fun saveTrackingState(enabled: Boolean) {
         val prefs = getSharedPreferences("wellness_prefs", Context.MODE_PRIVATE)
-        prefs.edit().putBoolean("step_tracking_enabled", enabled).apply()
+        prefs.edit { putBoolean("step_tracking_enabled", enabled) }
     }
 
     private fun checkActivityRecognitionPermission(): Boolean {
@@ -403,7 +392,7 @@ class StepCounterService : Service(), SensorEventListener {
             checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) ==
                     android.content.pm.PackageManager.PERMISSION_GRANTED
         } else {
-            true // Permission not required on older versions
+            true
         }
     }
 }
