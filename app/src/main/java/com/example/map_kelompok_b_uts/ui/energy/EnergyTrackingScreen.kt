@@ -19,7 +19,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -33,6 +34,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.map_kelompok_b_uts.data.model.EnergyHistory
 import com.example.map_kelompok_b_uts.data.model.EnergyMetrics
 import com.example.map_kelompok_b_uts.services.StepCounterService
+import kotlin.math.cos
+import kotlin.math.sin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,10 +46,8 @@ fun EnergyTrackingScreen(
     val context = LocalContext.current
     val metrics by viewModel.currentMetrics.collectAsState()
     val history by viewModel.energyHistory.collectAsState()
-    val notificationEnabled by viewModel.notificationEnabled.collectAsState()
 
     var showHistory by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
     var isVisible by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -54,14 +55,6 @@ fun EnergyTrackingScreen(
         if (!StepCounterService.isServiceRunning()) {
             StepCounterService.startService(context)
         }
-    }
-
-    if (showSettings) {
-        SettingsDialog(
-            notificationEnabled = notificationEnabled,
-            onNotificationToggle = { viewModel.toggleNotification(it) },
-            onDismiss = { showSettings = false }
-        )
     }
 
     AnimatedVisibility(
@@ -74,7 +67,8 @@ fun EnergyTrackingScreen(
                     title = {
                         Text(
                             text = "Energy Level",
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 22.sp
                         )
                     },
                     navigationIcon = {
@@ -92,18 +86,13 @@ fun EnergyTrackingScreen(
                                 contentDescription = "History"
                             )
                         }
-                        IconButton(onClick = { showSettings = true }) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = "Settings"
-                            )
-                        }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = Color(0xFF1A1A2E)
                     )
                 )
-            }
+            },
+            containerColor = Color(0xFF0F0F1E)
         ) { paddingValues ->
             if (showHistory) {
                 HistoryView(
@@ -121,38 +110,6 @@ fun EnergyTrackingScreen(
 }
 
 @Composable
-private fun SettingsDialog(
-    notificationEnabled: Boolean,
-    onNotificationToggle: (Boolean) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Activity Tracking Settings") },
-        text = {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Show Notification")
-                    Switch(
-                        checked = notificationEnabled,
-                        onCheckedChange = onNotificationToggle
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
-            }
-        }
-    )
-}
-
-@Composable
 private fun MainTrackingView(
     metrics: EnergyMetrics,
     modifier: Modifier = Modifier
@@ -160,16 +117,16 @@ private fun MainTrackingView(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .background(Color(0xFF0F0F1E)),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
             Text(
                 text = "Today's Activity",
-                fontSize = 20.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = Color.White,
                 modifier = Modifier.padding(vertical = 8.dp)
             )
         }
@@ -182,18 +139,24 @@ private fun MainTrackingView(
         }
 
         item {
-            DistanceCard(distance = metrics.distanceKm)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    DurationCard(
+                        minutes = metrics.durationMinutes,
+                        seconds = metrics.durationSeconds
+                    )
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    DistanceCard(distance = metrics.distanceKm)
+                }
+            }
         }
 
         item {
             CaloriesCard(calories = metrics.caloriesKcal)
-        }
-
-        item {
-            DurationCard(
-                minutes = metrics.durationMinutes,
-                seconds = metrics.durationSeconds
-            )
         }
     }
 }
@@ -208,41 +171,82 @@ private fun StepsCard(stepsCount: Int, stepsGoal: Int) {
         label = "steps_progress"
     )
 
-    MetricCard(
-        icon = Icons.AutoMirrored.Filled.DirectionsRun,
-        iconColor = Color(0xFF4CAF50),
-        backgroundColor = Color(0xFF4CAF50).copy(alpha = 0.1f)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(200.dp),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color(0xFF1A1A2E)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column {
-            Text(
-                text = "Steps Count :",
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF2ECC71).copy(alpha = 0.15f),
+                            Color(0xFF27AE60).copy(alpha = 0.05f)
+                        )
+                    )
+                )
+        ) {
             Row(
-                verticalAlignment = Alignment.Bottom,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF2ECC71).copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.DirectionsRun,
+                                contentDescription = null,
+                                tint = Color(0xFF2ECC71),
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "Steps Count",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.7f)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
                     Text(
                         text = "$stepsCount",
-                        fontSize = 32.sp,
+                        fontSize = 48.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF4CAF50)
+                        color = Color(0xFF2ECC71)
                     )
+
                     Text(
-                        text = "/ $stepsGoal",
-                        fontSize = 18.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                        text = "/ $stepsGoal steps",
+                        fontSize = 16.sp,
+                        color = Color.White.copy(alpha = 0.5f),
+                        fontWeight = FontWeight.Medium
                     )
                 }
-                CircularProgressIndicatorCustom(
+
+                CircularProgressWithDots(
                     progress = animatedProgress,
-                    size = 70.dp,
-                    strokeWidth = 8.dp,
-                    color = Color(0xFF4CAF50),
-                    trackColor = Color(0xFF4CAF50).copy(alpha = 0.2f)
+                    size = 120.dp,
+                    strokeWidth = 12.dp,
+                    color = Color(0xFF2ECC71),
+                    trackColor = Color(0xFF2ECC71).copy(alpha = 0.15f)
                 )
             }
         }
@@ -251,24 +255,65 @@ private fun StepsCard(stepsCount: Int, stepsGoal: Int) {
 
 @Composable
 private fun DurationCard(minutes: Int, seconds: Int) {
-    MetricCard(
-        icon = Icons.Default.Timer,
-        iconColor = Color(0xFF2196F3),
-        backgroundColor = Color(0xFF2196F3).copy(alpha = 0.1f)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(160.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color(0xFF1A1A2E)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column {
-            Text(
-                text = "Active Duration :",
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "${minutes}m ${seconds}s",
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF2196F3)
-            )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF3498DB).copy(alpha = 0.15f),
+                            Color(0xFF2980B9).copy(alpha = 0.05f)
+                        )
+                    )
+                )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF3498DB).copy(alpha = 0.2f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = null,
+                        tint = Color(0xFF3498DB),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                Column {
+                    Text(
+                        text = "Duration",
+                        fontSize = 13.sp,
+                        color = Color.White.copy(alpha = 0.6f),
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${minutes}m ${seconds}s",
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF3498DB)
+                    )
+                }
+            }
         }
     }
 }
@@ -276,46 +321,64 @@ private fun DurationCard(minutes: Int, seconds: Int) {
 @SuppressLint("DefaultLocale")
 @Composable
 private fun DistanceCard(distance: Float) {
-    val maxDistance = 10f
-    val progress = (distance / maxDistance).coerceIn(0f, 1f)
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = tween(1200, delayMillis = 300, easing = FastOutSlowInEasing),
-        label = "distance_progress"
-    )
-
-    MetricCard(
-        icon = Icons.Default.SocialDistance,
-        iconColor = Color(0xFFFF9800),
-        backgroundColor = Color(0xFFFF9800).copy(alpha = 0.1f)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(160.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color(0xFF1A1A2E)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column {
-            Text(
-                text = "Distance :",
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                modifier = Modifier.fillMaxWidth()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFFF39C12).copy(alpha = 0.15f),
+                            Color(0xFFE67E22).copy(alpha = 0.05f)
+                        )
+                    )
+                )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = String.format("%.2f km", distance),
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFF9800)
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFF39C12).copy(alpha = 0.2f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SocialDistance,
+                        contentDescription = null,
+                        tint = Color(0xFFF39C12),
+                        modifier = Modifier.size(24.dp)
                     )
                 }
-                CircularProgressIndicatorCustom(
-                    progress = animatedProgress,
-                    size = 70.dp,
-                    strokeWidth = 8.dp,
-                    color = Color(0xFFFF9800),
-                    trackColor = Color(0xFFFF9800).copy(alpha = 0.2f)
-                )
+
+                Column {
+                    Text(
+                        text = "Distance",
+                        fontSize = 13.sp,
+                        color = Color.White.copy(alpha = 0.6f),
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = String.format("%.2f km", distance),
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFF39C12)
+                    )
+                }
             }
         }
     }
@@ -332,94 +395,90 @@ private fun CaloriesCard(calories: Int) {
         label = "calories_progress"
     )
 
-    MetricCard(
-        icon = Icons.Default.LocalFireDepartment,
-        iconColor = Color(0xFFE91E63),
-        backgroundColor = Color(0xFFE91E63).copy(alpha = 0.1f)
-    ) {
-        Column {
-            Text(
-                text = "Calories :",
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${calories}KCal",
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFE91E63)
-                    )
-                }
-                CircularProgressIndicatorCustom(
-                    progress = animatedProgress,
-                    size = 70.dp,
-                    strokeWidth = 8.dp,
-                    color = Color(0xFFE91E63),
-                    trackColor = Color(0xFFE91E63).copy(alpha = 0.2f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MetricCard(
-    icon: ImageVector,
-    iconColor: Color,
-    backgroundColor: Color,
-    content: @Composable () -> Unit
-) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 4.dp,
-                shape = RoundedCornerShape(24.dp),
-                spotColor = iconColor.copy(alpha = 0.1f)
-            ),
-        shape = RoundedCornerShape(24.dp),
+            .height(180.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+            containerColor = Color(0xFF1A1A2E)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(50.dp)
-                    .clip(CircleShape)
-                    .background(backgroundColor),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(26.dp)
+                .fillMaxSize()
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFFE74C3C).copy(alpha = 0.15f),
+                            Color(0xFFC0392B).copy(alpha = 0.05f)
+                        )
+                    )
                 )
-            }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFE74C3C).copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocalFireDepartment,
+                                contentDescription = null,
+                                tint = Color(0xFFE74C3C),
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "Calories Burned",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.7f)
+                        )
+                    }
 
-            Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-            Box(modifier = Modifier.weight(1f)) {
-                content()
+                    Text(
+                        text = "${calories}",
+                        fontSize = 44.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFE74C3C)
+                    )
+
+                    Text(
+                        text = "KCal",
+                        fontSize = 16.sp,
+                        color = Color.White.copy(alpha = 0.5f),
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                CircularProgressWithDots(
+                    progress = animatedProgress,
+                    size = 110.dp,
+                    strokeWidth = 11.dp,
+                    color = Color(0xFFE74C3C),
+                    trackColor = Color(0xFFE74C3C).copy(alpha = 0.15f)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun CircularProgressIndicatorCustom(
+private fun CircularProgressWithDots(
     progress: Float,
     size: Dp,
     strokeWidth: Dp,
@@ -433,10 +492,12 @@ private fun CircularProgressIndicatorCustom(
         Canvas(modifier = Modifier.size(size)) {
             val canvasSize = this.size.minDimension
             val radius = (canvasSize - strokeWidth.toPx()) / 2
+            val center = Offset(canvasSize / 2, canvasSize / 2)
 
             drawCircle(
                 color = trackColor,
                 radius = radius,
+                center = center,
                 style = Stroke(width = strokeWidth.toPx())
             )
 
@@ -445,19 +506,34 @@ private fun CircularProgressIndicatorCustom(
                 startAngle = -90f,
                 sweepAngle = 360f * progress,
                 useCenter = false,
+                topLeft = Offset(strokeWidth.toPx() / 2, strokeWidth.toPx() / 2),
+                size = androidx.compose.ui.geometry.Size(canvasSize - strokeWidth.toPx(), canvasSize - strokeWidth.toPx()),
                 style = Stroke(
                     width = strokeWidth.toPx(),
                     cap = StrokeCap.Round
                 )
             )
+
+            val angle = -90 + (360 * progress)
+            val angleInRadians = Math.toRadians(angle.toDouble())
+            val dotX = center.x + radius * cos(angleInRadians).toFloat()
+            val dotY = center.y + radius * sin(angleInRadians).toFloat()
+
+            drawCircle(
+                color = color,
+                radius = strokeWidth.toPx() / 1.5f,
+                center = Offset(dotX, dotY)
+            )
         }
 
-        Text(
-            text = "${(progress * 100).toInt()}%",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            color = color
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "${(progress * 100).toInt()}%",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = color
+            )
+        }
     }
 }
 
@@ -469,16 +545,16 @@ private fun HistoryView(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .background(Color(0xFF0F0F1E)),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
             Text(
                 text = "Activity History",
-                fontSize = 20.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = Color.White,
                 modifier = Modifier.padding(vertical = 8.dp)
             )
         }
@@ -495,30 +571,26 @@ private fun HistoryCard(
     historyItem: EnergyHistory
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = 2.dp,
-                shape = RoundedCornerShape(16.dp)
-            ),
-        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+            containerColor = Color(0xFF1A1A2E)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(20.dp)
         ) {
             Text(
                 text = historyItem.date,
-                fontSize = 16.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = Color.White
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -528,25 +600,25 @@ private fun HistoryCard(
                     icon = Icons.AutoMirrored.Filled.DirectionsRun,
                     value = "${historyItem.metrics.stepsCount}",
                     label = "steps",
-                    color = Color(0xFF4CAF50)
+                    color = Color(0xFF2ECC71)
                 )
                 HistoryMetricItem(
                     icon = Icons.Default.Timer,
                     value = "${historyItem.metrics.durationMinutes}m",
                     label = "time",
-                    color = Color(0xFF2196F3)
+                    color = Color(0xFF3498DB)
                 )
                 HistoryMetricItem(
                     icon = Icons.Default.SocialDistance,
                     value = String.format("%.1f", historyItem.metrics.distanceKm),
                     label = "km",
-                    color = Color(0xFFFF9800)
+                    color = Color(0xFFF39C12)
                 )
                 HistoryMetricItem(
                     icon = Icons.Default.LocalFireDepartment,
                     value = "${historyItem.metrics.caloriesKcal}",
                     label = "kcal",
-                    color = Color(0xFFE91E63)
+                    color = Color(0xFFE74C3C)
                 )
             }
         }
@@ -563,23 +635,31 @@ private fun HistoryMetricItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = color,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(modifier = Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(color.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = color,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = value,
-            fontSize = 14.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
+            color = Color.White
         )
         Text(
             text = label,
-            fontSize = 10.sp,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            fontSize = 11.sp,
+            color = Color.White.copy(alpha = 0.5f)
         )
     }
 }
