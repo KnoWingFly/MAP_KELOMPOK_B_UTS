@@ -138,7 +138,9 @@ fun UserInfoCard(name: String, email: String, userInitials: String, modifier: Mo
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         )
+
     ) {
+
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically

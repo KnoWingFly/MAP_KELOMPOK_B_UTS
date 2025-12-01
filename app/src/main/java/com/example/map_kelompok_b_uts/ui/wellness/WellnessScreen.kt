@@ -252,10 +252,6 @@ private fun WellnessIconContainer(iconType: WellnessIconType) {
             Icons.Default.Speed,
             Color(0xFFFFB74D).copy(alpha = 0.15f)
         )
-        WellnessIconType.HEALTH_REMINDER -> Pair(
-            Icons.Default.FavoriteBorder,
-            Color(0xFFEF5350).copy(alpha = 0.15f)
-        )
     }
 
     Box(
@@ -273,7 +269,6 @@ private fun WellnessIconContainer(iconType: WellnessIconType) {
                 WellnessIconType.SLEEP -> MaterialTheme.colorScheme.primary
                 WellnessIconType.HYDRATION -> Color(0xFF4FC3F7)
                 WellnessIconType.ENERGY -> Color(0xFFFFB74D)
-                WellnessIconType.HEALTH_REMINDER -> Color(0xFFEF5350)
             },
             modifier = Modifier.size(28.dp)
         )

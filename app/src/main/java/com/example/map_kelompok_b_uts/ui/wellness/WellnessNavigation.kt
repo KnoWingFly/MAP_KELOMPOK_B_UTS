@@ -29,7 +29,6 @@ sealed class WellnessRoute(val route: String) {
     object HydrationDetail : WellnessRoute("hydration_detail")
     object EnergyLevel : WellnessRoute("energy_level")
     object EnergyTracking : WellnessRoute("energy_tracking")
-    object HealthReminder : WellnessRoute("health_reminder")
 
     object SleepSession : WellnessRoute("sleep_session/{scheduleId}") {
         fun createRoute(scheduleId: String) = "sleep_session/$scheduleId"
@@ -71,23 +70,16 @@ fun WellnessNavHost(
                         "sleep" -> navController.navigate(WellnessRoute.SleepQuality.route) {
                             launchSingleTop = true
                         }
+
                         "hydration" -> navController.navigate(WellnessRoute.HydrationDetail.route) {
                             launchSingleTop = true
                         }
+
                         "energy" -> navController.navigate(WellnessRoute.EnergyLevel.route) {
-                            launchSingleTop = true
-                        }
-                        "health_reminder" -> navController.navigate(WellnessRoute.HealthReminder.route) {
                             launchSingleTop = true
                         }
                     }
                 }
-            )
-        }
-
-        composable(WellnessRoute.HealthReminder.route) {
-            HealthReminderScreen(
-                onBackClick = safeBackHandler
             )
         }
 

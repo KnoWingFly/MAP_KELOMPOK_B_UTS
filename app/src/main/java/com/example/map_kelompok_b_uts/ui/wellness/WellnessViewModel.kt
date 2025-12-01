@@ -98,29 +98,11 @@ class WellnessViewModel(application: Application) : AndroidViewModel(application
                         )
                     }.collect { energyGoal ->
 
-                        combine(
-                            dataStore.getCurrentValue("health", 0f),
-                            dataStore.getTargetValue("health", 3f),
-                            dataStore.getLastUpdated("health")
-                        ) { current, target, updated ->
-                            WellnessGoal(
-                                id = "health_reminder",
-                                title = "Health Reminder",
-                                description = "Start your day with healthy habits",
-                                iconType = WellnessIconType.HEALTH_REMINDER,
-                                currentValue = current,
-                                targetValue = target,
-                                unit = "tasks",
-                                lastUpdated = updated
-                            )
-                        }.collect { healthGoal ->
-
                             // Once all goals are collected, update the final list
                             _wellnessGoals.value = listOf(
                                 sleepGoal,
                                 hydrationGoal,
-                                energyGoal,
-                                healthGoal
+                                energyGoal
                             )
                             _isLoading.value = false
                         }
@@ -154,7 +136,7 @@ class WellnessViewModel(application: Application) : AndroidViewModel(application
     fun refreshGoals() {
         loadWellnessGoals()
     }*/
-}
+
 
 /*================================== More Explanation ================================== */
 /*

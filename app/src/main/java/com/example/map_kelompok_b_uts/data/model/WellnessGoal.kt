@@ -23,8 +23,7 @@ data class WellnessGoal(
 enum class WellnessIconType {
     SLEEP,
     HYDRATION,
-    ENERGY,
-    HEALTH_REMINDER
+    ENERGY
 }
 
 /*================================== More Explanation ================================== */
