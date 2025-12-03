@@ -268,7 +268,7 @@ private fun CalibrationLoadingBox() {
                     fontSize = 14.sp
                 )
                 Text(
-                    text = "Please be quiet for 1 minute",
+                    text = "Please be quiet for 20 seconds",
                     color = Color.White.copy(alpha = 0.5f),
                     fontSize = 12.sp
                 )

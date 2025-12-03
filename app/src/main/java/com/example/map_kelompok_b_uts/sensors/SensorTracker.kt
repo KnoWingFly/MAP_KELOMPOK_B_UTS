@@ -63,7 +63,7 @@ class SensorTracker(private val context: Context) : SensorEventListener {
     private val soundCalibrationReadings = mutableListOf<Float>()
     private val movementCalibrationReadings = mutableListOf<Float>()
     
-    private val CALIBRATION_DURATION_MS = 60000L
+    private val CALIBRATION_DURATION_MS = 20000L
     private val CALIBRATION_INTERVAL_MS = 2000L
     private val SOUND_PERCENTILE = 0.75f
     private val MOVEMENT_SENSITIVITY_MULTIPLIER = 2.5f
@@ -76,17 +76,9 @@ class SensorTracker(private val context: Context) : SensorEventListener {
     private val movementHistory = mutableListOf<Float>()
     private val MOVEMENT_HISTORY_SIZE = 10
 
-    fun setSleepSessionActive(active: Boolean) {
-        isSleepSessionActive = active
-        Log.d("SensorTracker", "Sleep session active flag set to: $active")
-    }
+
 
     fun startTracking(coroutineScope: CoroutineScope) {
-        if (isSleepSessionActive) {
-            Log.w("SensorTracker", "Cannot start tracking: Sleep session is active")
-            return
-        }
-
         if (isTracking) return
 
         isTracking = true
@@ -109,7 +101,7 @@ class SensorTracker(private val context: Context) : SensorEventListener {
 
         calibrationJob = coroutineScope.launch {
             val endTime = System.currentTimeMillis() + CALIBRATION_DURATION_MS
-            Log.d("SensorTracker", "Starting calibration for movement and sound (1 minute)...")
+            Log.d("SensorTracker", "Starting calibration for movement and sound (20 seconds)...")
 
             while (System.currentTimeMillis() < endTime && isTracking) {
                 val soundLevel = getCurrentSoundLevel(isCalibrating = true)

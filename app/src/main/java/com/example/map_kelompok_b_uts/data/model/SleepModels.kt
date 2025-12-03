@@ -1,5 +1,6 @@
 package com.example.map_kelompok_b_uts.data.model
 
+import com.example.map_kelompok_b_uts.sensors.SensorSnapshot
 import org.threeten.bp.LocalDate
 import org.threeten.bp.LocalDateTime
 import org.threeten.bp.LocalTime
@@ -38,7 +39,8 @@ data class SleepHistory(
     val sleepCycles: Int,
     val score: Int,
     val category: String,
-    val timestamp: LocalDateTime = LocalDateTime.now()
+    val timestamp: LocalDateTime = LocalDateTime.now(),
+    val sensorSnapshots: List<SensorSnapshot> = emptyList()
 )
 
 enum class SleepStatus(val label: String, val scoreRange: IntRange) {
