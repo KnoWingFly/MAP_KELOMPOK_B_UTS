@@ -193,37 +193,58 @@ private fun SleepScoreCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Emoji changes based on sleep status
-            val emoji = when (status) {
-                SleepStatus.EXCELLENT -> "😊"
-                SleepStatus.GOOD -> "🙂"
-                SleepStatus.FAIR -> "😐"
-                SleepStatus.POOR -> "😞"
+            if (score.toInt() == 0) {
+                // Show "No Data" when score is 0
+                Text(
+                    text = "📊",
+                    fontSize = 48.sp,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                Text(
+                    text = "No Data",
+                    fontSize = 48.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "Start tracking your sleep",
+                    fontSize = 16.sp,
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontWeight = FontWeight.Medium
+                )
+            } else {
+                // Emoji changes based on sleep status
+                val emoji = when (status) {
+                    SleepStatus.EXCELLENT -> "😊"
+                    SleepStatus.GOOD -> "🙂"
+                    SleepStatus.FAIR -> "😐"
+                    SleepStatus.POOR -> "😞"
+                }
+                Text(
+                    text = emoji,
+                    fontSize = 48.sp,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                // Display the integer part of the animated score
+                Text(
+                    text = score.toInt().toString(),
+                    fontSize = 72.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                // Display the status message
+                Text(
+                    text = "You are in a ${status.label} Sleep",
+                    fontSize = 16.sp,
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontWeight = FontWeight.Medium
+                )
             }
-
-            Text(
-                text = emoji,
-                fontSize = 48.sp,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-
-            // Display the integer part of the animated score
-            Text(
-                text = score.toInt().toString(),
-                fontSize = 72.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Display the status message
-            Text(
-                text = "You are in a ${status.label} Sleep",
-                fontSize = 16.sp,
-                color = Color.White.copy(alpha = 0.9f),
-                fontWeight = FontWeight.Medium
-            )
         }
     }
 }

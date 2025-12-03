@@ -31,10 +31,10 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _sleepQuality = MutableStateFlow(
         SleepQuality(
-            score = 80,
-            averageDuration = "6-8 Hours",
-            sleepStatus = "Good",
-            lastNightHours = 7.5f
+            score = 0,
+            averageDuration = "No Data",
+            sleepStatus = "No Data Yet",
+            lastNightHours = 0f
         )
     )
     val sleepQuality: StateFlow<SleepQuality> = _sleepQuality.asStateFlow()
@@ -87,7 +87,8 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
             Log.d("SleepViewModel", "Restoring active session: ${activeSession.first} from ${activeSession.second}")
             _activeSleepSessionId.value = activeSession.first
             _sleepStartTime.value = activeSession.second
-            sensorTracker.startTracking(viewModelScope)
+            // Don't restart tracking - just observe existing sensor data
+            startObservingSensors()
         } else {
             Log.d("SleepViewModel", "No active session found")
         }
@@ -125,6 +126,7 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
             repository.getSleepHistory().collect { result ->
                 result.onSuccess { history ->
                     _sleepHistory.value = history
+                    calculateSleepQualityFromHistory(history)
                 }.onFailure { error ->
                     _errorMessage.value = "Failed to load sleep history: ${error.message}"
                     Log.e("SleepViewModel", "Error loading sleep history", error)
@@ -177,8 +179,6 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
         _activeSleepSessionId.value = scheduleId
         _sleepStartTime.value = startTime
 
-        // Mark sleep session as active in sensor tracker to prevent unwanted tracking
-        sensorTracker.setSleepSessionActive(true)
 
         SleepSessionService.startSession(getApplication(), scheduleId, startTime)
         sensorTracker.startTracking(viewModelScope)
@@ -205,8 +205,6 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
 
         val sensorSnapshots = sensorTracker.stopTracking()
 
-        // Clear sleep session flag
-        sensorTracker.setSleepSessionActive(false)
 
         _activeSleepSessionId.value = null
         _sleepStartTime.value = null
@@ -216,13 +214,14 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
         val analysisResult = SleepAnalyzer.analyze(
             totalMinutes = durationMinutes,
             snapshots = sensorSnapshots,
+            calibrationData = sensorTracker.getCalibrationData(),
             userAverageSleepHours = _sleepQuality.value.lastNightHours
         )
 
         val sleepHistory = SleepHistory(
             startTime = startTime,
             endTime = endTime,
-            durationMinutes = analysisResult.totalMinutes,
+            durationMinutes = durationMinutes,
             remMinutes = analysisResult.remMinutes,
             deepSleepMinutes = analysisResult.deepSleepMinutes,
             lightSleepMinutes = analysisResult.lightSleepMinutes,
@@ -231,7 +230,8 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
             disturbances = analysisResult.disturbances,
             sleepCycles = analysisResult.sleepCycles,
             score = analysisResult.score,
-            category = analysisResult.category
+            category = analysisResult.category,
+            sensorSnapshots = sensorSnapshots
         )
 
         val durationHours = durationMinutes / 60f
@@ -337,6 +337,68 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
         val preferences = _notificationPreferences.value
         if (schedules.isNotEmpty()) {
             notificationScheduler.scheduleNotifications(schedules, preferences)
+        }
+    }
+
+    private fun calculateSleepQualityFromHistory(history: List<SleepHistory>) {
+        if (history.isEmpty()) {
+            _sleepQuality.value = SleepQuality(
+                score = 0,
+                averageDuration = "No Data",
+                sleepStatus = "No Data Yet",
+                lastNightHours = 0f
+            )
+            return
+        }
+
+        val sevenDaysAgo = org.threeten.bp.LocalDateTime.now().minusDays(7)
+        val recentHistory = history.filter { it.endTime.isAfter(sevenDaysAgo) }
+
+        if (recentHistory.isEmpty()) {
+            val mostRecent = history.firstOrNull()
+            if (mostRecent != null) {
+                _sleepQuality.value = SleepQuality(
+                    score = mostRecent.score,
+                    averageDuration = formatDuration(mostRecent.durationMinutes / 60f),
+                    sleepStatus = mostRecent.category,
+                    lastNightHours = mostRecent.durationMinutes / 60f
+                )
+            }
+            return
+        }
+
+        val averageScore = recentHistory.map { it.score }.average().toInt().coerceIn(0, 100)
+        val averageDurationHours = recentHistory.map { it.durationMinutes / 60f }.average().toFloat()
+        val lastNight = recentHistory.firstOrNull()
+        val lastNightHours = lastNight?.durationMinutes?.div(60f) ?: averageDurationHours
+
+        val status = when {
+            averageScore >= 85 -> "Excellent"
+            averageScore >= 70 -> "Good"
+            averageScore >= 50 -> "Fair"
+            else -> "Poor"
+        }
+
+        _sleepQuality.value = SleepQuality(
+            score = averageScore,
+            averageDuration = formatDuration(averageDurationHours),
+            sleepStatus = status,
+            lastNightHours = lastNightHours
+        )
+
+        Log.d("SleepViewModel", "Updated sleep quality from ${recentHistory.size} sessions (7 days): score=$averageScore, avgDuration=${averageDurationHours}h")
+    }
+
+    private fun formatDuration(hours: Float): String {
+        return when {
+            hours < 0.5f -> "< 30 min"
+            hours < 1f -> "30-60 min"
+            hours < 4f -> "${hours.toInt()}-${(hours + 1).toInt()} Hours"
+            hours < 6f -> "4-6 Hours"
+            hours < 7f -> "6-7 Hours"
+            hours < 8f -> "7-8 Hours"
+            hours < 9f -> "8-9 Hours"
+            else -> "9+ Hours"
         }
     }
 

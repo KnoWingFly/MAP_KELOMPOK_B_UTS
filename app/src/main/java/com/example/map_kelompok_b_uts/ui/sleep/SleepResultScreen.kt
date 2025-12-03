@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.map_kelompok_b_uts.data.model.SleepHistory
+import com.example.map_kelompok_b_uts.sensors.SensorSnapshot
 import kotlin.math.roundToInt
 
 data class SleepResult(
@@ -136,7 +137,8 @@ fun SleepResultsScreen(
 
                 ActivityGraphCard(
                     disturbances = sleepResult.disturbances,
-                    totalMinutes = sleepHistory.durationMinutes
+                    totalMinutes = sleepHistory.durationMinutes,
+                    snapshots = sleepHistory.sensorSnapshots
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -191,20 +193,7 @@ fun SleepResultsScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
 
-                EfficiencyCard(efficiency = sleepResult.efficiency)
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                StatCard(
-                    icon = Icons.Default.Refresh,
-                    iconColor = Color(0xFF4CAF50),
-                    iconBgColor = Color(0xFF4CAF50).copy(alpha = 0.15f),
-                    label = "Sleep Cycles Completed",
-                    value = "${sleepResult.sleepCycles}",
-                    modifier = Modifier.fillMaxWidth()
-                )
 
                 Spacer(modifier = Modifier.height(32.dp))
 
@@ -335,7 +324,8 @@ private fun SleepStagesGraph(
 @Composable
 private fun ActivityGraphCard(
     disturbances: Int,
-    totalMinutes: Long
+    totalMinutes: Long,
+    snapshots: List<SensorSnapshot> = emptyList()
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -408,25 +398,33 @@ private fun ActivityGraphCard(
 
                 val points = mutableListOf<Offset>()
                 val disturbancePoints = mutableListOf<Offset>()
-                val segments = 20
 
-                for (i in 0..segments) {
-                    val x = padding + (i.toFloat() / segments) * graphWidth
-                    val baselineY = height - padding - graphHeight / 2
+                if (snapshots.isNotEmpty()) {
+                    // Use real sensor data
+                    snapshots.forEachIndexed { index, snapshot ->
+                        val x = padding + (index.toFloat() / snapshots.size.coerceAtLeast(1)) * graphWidth
 
-                    val isDisturbance = disturbances > 0 && (i % (segments / (disturbances + 1).coerceAtLeast(1))) == 0 && i > 0 && i < segments
+                        // Combine movement and sound for activity level
+                        val activityLevel = (snapshot.movementIntensity / 10f + snapshot.soundLevel / 50f) / 2f
+                        val activity = activityLevel * graphHeight * 0.8f
 
-                    val activity = if (isDisturbance) {
-                        graphHeight * 0.7f
-                    } else {
-                        graphHeight * 0.1f * kotlin.math.sin(i.toFloat() * 0.5f)
+                        val y = height - padding - activity
+                        points.add(Offset(x, y))
+
+                        // Mark as disturbance if activity is high
+                        if (activityLevel > 0.5f) {
+                            disturbancePoints.add(Offset(x, y))
+                        }
                     }
-
-                    val y = baselineY - activity
-                    points.add(Offset(x, y))
-
-                    if (isDisturbance) {
-                        disturbancePoints.add(Offset(x, y))
+                } else {
+                    // Fallback to simulated data if no snapshots
+                    val segments = 20
+                    for (i in 0..segments) {
+                        val x = padding + (i.toFloat() / segments) * graphWidth
+                        val baselineY = height - padding - graphHeight / 2
+                        val activity = graphHeight * 0.1f * kotlin.math.sin(i.toFloat() * 0.5f)
+                        val y = baselineY - activity
+                        points.add(Offset(x, y))
                     }
                 }
 
