@@ -123,16 +123,12 @@ fun CameraScreen(
 
         // Top controls are only shown during live preview
         if (capturedImageUri == null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-                    .align(Alignment.TopStart),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
                 // Close button
                 IconButton(
                     onClick = onClose,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(16.dp),
                     colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.5f))
                 ) {
                     Icon(imageVector = Icons.Default.Close, contentDescription = "Close Camera", tint = Color.White)
@@ -146,11 +142,18 @@ fun CameraScreen(
                             CameraSelector.LENS_FACING_BACK
                         }
                     },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(16.dp)
+                        .padding(bottom = 25.dp)
+                        .padding(end = 24.dp)
+                        .size(50.dp),
                     colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.5f))
+
                 ) {
                     Icon(imageVector = Icons.Default.FlipCameraAndroid, contentDescription = "Flip Camera", tint = Color.White)
                 }
-            }
+
         }
 
         // Capture button is only shown during live preview
