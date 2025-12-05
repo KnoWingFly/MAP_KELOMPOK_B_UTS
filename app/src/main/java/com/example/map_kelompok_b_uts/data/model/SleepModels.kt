@@ -27,6 +27,7 @@ data class SleepSchedule(
 
 data class SleepHistory(
     val id: String = java.util.UUID.randomUUID().toString(),
+    val scheduleId: String? = null,
     val startTime: LocalDateTime,
     val endTime: LocalDateTime,
     val durationMinutes: Long,

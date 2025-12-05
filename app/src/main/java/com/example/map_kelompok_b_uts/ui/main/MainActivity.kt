@@ -306,7 +306,7 @@ fun MainMenuContent(
 
             if (pendingWakeUpDuration != null && pendingWakeUpDuration > 0) {
                 Log.d("MainMenuContent", "Navigating to results from wake up: $pendingWakeUpDuration minutes")
-                sleepViewModel.endSleepSession(pendingWakeUpDuration)
+                sleepViewModel.endSleepSession(pendingWakeUpDuration, shouldSave = true)
                 navController.navigate(Screen.WellnessSleep.route + "/results") {
                     popUpTo(Screen.Dashboard.route) {
                         inclusive = false
@@ -475,6 +475,9 @@ fun MainMenuContent(
                             }
                         }
                     },
+                    onViewResults = { sleepHistory ->
+                        navController.navigate(Screen.WellnessSleep.route + "/results")
+                    },
                     viewModel = sleepViewModel
                 )
             }
@@ -504,11 +507,29 @@ fun MainMenuContent(
                         currentSensorData = currentSensorData,
                         sensorHistory = sensorHistory,
                         isCalibrating = isCalibrating,
-                        onWakeUp = { durationMinutes ->
-                            sleepViewModel.endSleepSession(durationMinutes)
-                            navController.navigate(Screen.WellnessSleep.route + "/results") {
+                        onWakeUp = { durationMinutes, shouldSave ->
+                            val result = sleepViewModel.endSleepSession(durationMinutes, shouldSave)
+                            if (result != null) {
+                                navController.navigate(Screen.WellnessSleep.route + "/results") {
+                                    popUpTo(Screen.Dashboard.route) {
+                                        inclusive = false
+                                    }
+                                    launchSingleTop = true
+                                }
+                            } else {
+                                navController.navigate(Screen.Dashboard.route) {
+                                    popUpTo(Screen.Dashboard.route) {
+                                        inclusive = true
+                                    }
+                                    launchSingleTop = true
+                                }
+                            }
+                        },
+                        onBackPressed = {
+                            sleepViewModel.endSleepSession(0, shouldSave = false)
+                            navController.navigate(Screen.Dashboard.route) {
                                 popUpTo(Screen.Dashboard.route) {
-                                    inclusive = false
+                                    inclusive = true
                                 }
                                 launchSingleTop = true
                             }

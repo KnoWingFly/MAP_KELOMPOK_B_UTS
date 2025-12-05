@@ -39,10 +39,17 @@ fun SleepSessionScreen(
     currentSensorData: SensorSnapshot?,
     sensorHistory: List<SensorSnapshot>,
     isCalibrating: Boolean,
-    onWakeUp: (Long) -> Unit
+    onWakeUp: (Long, Boolean) -> Unit,
+    onBackPressed: () -> Unit
 ) {
     var currentTime by remember(sleepStartTime) { mutableStateOf(LocalDateTime.now()) }
     var showDetails by remember { mutableStateOf(false) }
+    var showMinDurationDialog by remember { mutableStateOf(false) }
+    var showBackDialog by remember { mutableStateOf(false) }
+
+    androidx.activity.compose.BackHandler {
+        showBackDialog = true
+    }
 
     LaunchedEffect(sleepStartTime) {
         while (true) {
@@ -213,7 +220,13 @@ fun SleepSessionScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             Button(
-                onClick = { onWakeUp(elapsedMinutes) },
+                onClick = {
+                    if (elapsedMinutes < 60) {
+                        showMinDurationDialog = true
+                    } else {
+                        onWakeUp(elapsedMinutes, true)
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(64.dp),
@@ -238,6 +251,77 @@ fun SleepSessionScreen(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        if (showMinDurationDialog) {
+            AlertDialog(
+                onDismissRequest = { showMinDurationDialog = false },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                },
+                title = {
+                    Text("Sleep Session Too Short")
+                },
+                text = {
+                    Text("You slept for less than 1 hour. This session will not be saved to history and results will not be shown. Do you want to end the session?")
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showMinDurationDialog = false
+                            onWakeUp(elapsedMinutes, false)
+                        }
+                    ) {
+                        Text("End Session")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showMinDurationDialog = false }) {
+                        Text("Continue Sleeping")
+                    }
+                }
+            )
+        }
+
+        if (showBackDialog) {
+            AlertDialog(
+                onDismissRequest = { showBackDialog = false },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                },
+                title = {
+                    Text("Cancel Sleep Session?")
+                },
+                text = {
+                    Text("Are you sure you want to go back? Your sleep session will be cancelled and will not be stored in history.")
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showBackDialog = false
+                            onBackPressed()
+                        },
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Text("Cancel Session")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showBackDialog = false }) {
+                        Text("Continue")
+                    }
+                }
+            )
         }
     }
 }

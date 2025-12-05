@@ -199,17 +199,23 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun endSleepSession(durationMinutes: Long) {
+    fun endSleepSession(durationMinutes: Long, shouldSave: Boolean = true): SleepHistory? {
+        val scheduleId = _activeSleepSessionId.value
         val startTime = _sleepStartTime.value ?: LocalDateTime.now().minusMinutes(durationMinutes)
         val endTime = LocalDateTime.now()
 
         val sensorSnapshots = sensorTracker.stopTracking()
 
-
         _activeSleepSessionId.value = null
         _sleepStartTime.value = null
         _sensorHistory.value = emptyList()
         _currentSensorData.value = null
+
+        SleepSessionService.stopSession(getApplication())
+
+        if (!shouldSave) {
+            return null
+        }
 
         val analysisResult = SleepAnalyzer.analyze(
             totalMinutes = durationMinutes,
@@ -219,6 +225,7 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
         )
 
         val sleepHistory = SleepHistory(
+            scheduleId = scheduleId,
             startTime = startTime,
             endTime = endTime,
             durationMinutes = durationMinutes,
@@ -260,7 +267,7 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
             _isLoading.value = false
         }
 
-        SleepSessionService.stopSession(getApplication())
+        return sleepHistory
     }
 
     fun getSleepStatus(): SleepStatus {
