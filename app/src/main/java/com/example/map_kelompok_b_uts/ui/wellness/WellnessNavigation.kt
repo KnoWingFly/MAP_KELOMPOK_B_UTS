@@ -241,8 +241,8 @@ fun WellnessNavHost(
                 SleepResultsScreen(
                     sleepHistory = latestHistory,
                     onDismiss = {
-                        navController.navigate(WellnessRoute.WellnessMain.route) {
-                            popUpTo(WellnessRoute.WellnessMain.route) {
+                        navController.navigate(WellnessRoute.SleepSchedule.route) {
+                            popUpTo(WellnessRoute.SleepSchedule.route) {
                                 inclusive = true
                             }
                             launchSingleTop = true

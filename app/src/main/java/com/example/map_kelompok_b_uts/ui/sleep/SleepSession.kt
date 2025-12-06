@@ -221,7 +221,7 @@ fun SleepSessionScreen(
 
             Button(
                 onClick = {
-                    if (elapsedMinutes < 60) {
+                    if (elapsedMinutes < 5) {
                         showMinDurationDialog = true
                     } else {
                         onWakeUp(elapsedMinutes, true)

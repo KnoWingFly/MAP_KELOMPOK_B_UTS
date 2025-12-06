@@ -41,7 +41,8 @@ data class SleepHistory(
     val score: Int,
     val category: String,
     val timestamp: LocalDateTime = LocalDateTime.now(),
-    val sensorSnapshots: List<SensorSnapshot> = emptyList()
+    val sensorSnapshots: List<SensorSnapshot> = emptyList(),
+    val status: String = "COMPLETED"
 )
 
 enum class SleepStatus(val label: String, val scoreRange: IntRange) {
@@ -55,6 +56,12 @@ enum class SleepStatus(val label: String, val scoreRange: IntRange) {
             return SleepStatus.entries.first { score in it.scoreRange }
         }
     }
+}
+
+enum class SessionStatus {
+    COMPLETED,
+    EXPIRED,
+    CANCELED
 }
 
 enum class DayOfWeek(val dayNumber: Int, val shortName: String, val fullName: String) {

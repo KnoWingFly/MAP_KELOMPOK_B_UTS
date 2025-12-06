@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -35,29 +36,13 @@ import org.threeten.bp.format.TextStyle
 import org.threeten.bp.temporal.ChronoUnit
 import java.util.*
 
-/**
- * Data class to hold schedule indicators for the date chips
- *
- * @property hasOneTime Whether there's a one-time schedule
- * @property hasRecurring Whether there's a recurring schedule
- */
 private data class ScheduleIndicators(
     val hasOneTime: Boolean,
-    val hasRecurring: Boolean
+    val hasRecurring: Boolean,
+    val hasCompletedSession: Boolean,
+    val hasFailedSession: Boolean
 )
 
-/**
- * Main sleep schedule screen
- *
- * Displays a week slider with date selection, schedule list for the selected date,
- * and provides navigation to add new schedules or start sleep sessions.
- *
- * @param onBackClick Callback for back navigation
- * @param onAddScheduleClick Callback to add new schedule
- * @param onStartSleepClick Callback to start sleep session with schedule ID
- * @param onViewResults Callback to view completed sleep session results
- * @param viewModel ViewModel for managing sleep data
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SleepScheduleScreen(
@@ -78,7 +63,6 @@ fun SleepScheduleScreen(
     var showNotificationSettings by remember { mutableStateOf(false) }
     var showCalendarPicker by remember { mutableStateOf(false) }
 
-    // Filter schedules for the selected date
     val filteredSchedules by remember(selectedDate, schedules) {
         derivedStateOf {
             schedules.filter { schedule ->
@@ -110,7 +94,7 @@ fun SleepScheduleScreen(
                         Icon(
                             imageVector = Icons.Default.CalendarToday,
                             contentDescription = "Calendar Picker",
-                            tint = MaterialTheme.colorScheme.onSurface
+                            tint = Color(0xFF4DB6AC)
                         )
                     }
                     IconButton(onClick = { showNotificationSettings = true }) {
@@ -121,7 +105,7 @@ fun SleepScheduleScreen(
                                 Icons.Default.NotificationsOff,
                             contentDescription = "Notification Settings",
                             tint = if (notificationPreferences.isEnabled)
-                                MaterialTheme.colorScheme.primary
+                                Color(0xFF4DB6AC)
                             else
                                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
@@ -135,7 +119,7 @@ fun SleepScheduleScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onAddScheduleClick,
-                containerColor = MaterialTheme.colorScheme.primary,
+                containerColor = Color(0xFF4DB6AC),
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Add Schedule", tint = Color.White)
@@ -151,11 +135,11 @@ fun SleepScheduleScreen(
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Week slider with date selection
                 DateSelectorSection(
                     selectedDate = selectedDate,
                     onDateChange = { selectedDate = it },
-                    schedules = schedules
+                    schedules = schedules,
+                    sleepHistory = sleepHistory
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -168,7 +152,6 @@ fun SleepScheduleScreen(
                     modifier = Modifier.padding(bottom = 16.dp)
                 )
 
-                // Content area
                 if (isLoading && schedules.isEmpty()) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -185,12 +168,12 @@ fun SleepScheduleScreen(
                         sleepHistory = sleepHistory,
                         onStartSleep = onStartSleepClick,
                         onViewResults = onViewResults,
-                        onDelete = { scheduleId -> showDeleteConfirmation = scheduleId }
+                        onDelete = { scheduleId -> showDeleteConfirmation = scheduleId },
+                        viewModel = viewModel
                     )
                 }
             }
 
-            // Error message snackbar
             errorMessage?.let { message ->
                 Snackbar(
                     modifier = Modifier
@@ -208,7 +191,6 @@ fun SleepScheduleScreen(
         }
     }
 
-    // Notification settings dialog
     if (showNotificationSettings) {
         NotificationSettingsDialog(
             currentPreferences = notificationPreferences,
@@ -219,11 +201,11 @@ fun SleepScheduleScreen(
         )
     }
 
-    // Calendar picker dialog with schedule indicators
     if (showCalendarPicker) {
         CalendarPickerDialog(
             selectedDate = selectedDate,
             schedules = schedules,
+            sleepHistory = sleepHistory,
             onDateSelected = { date ->
                 selectedDate = date
             },
@@ -231,7 +213,6 @@ fun SleepScheduleScreen(
         )
     }
 
-    // Delete confirmation dialog
     showDeleteConfirmation?.let { scheduleId ->
         AlertDialog(
             onDismissRequest = { showDeleteConfirmation = null },
@@ -254,40 +235,28 @@ fun SleepScheduleScreen(
     }
 }
 
-/**
- * Date selector section with horizontal pager for week navigation
- *
- * Displays a week of dates with ability to swipe between weeks. Automatically
- * scrolls to the correct week when date is changed from calendar picker.
- *
- * @param selectedDate Currently selected date
- * @param onDateChange Callback when date is changed
- * @param schedules List of schedules for indicator display
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DateSelectorSection(
     selectedDate: LocalDate,
     onDateChange: (LocalDate) -> Unit,
-    schedules: List<SleepSchedule>
+    schedules: List<SleepSchedule>,
+    sleepHistory: List<SleepHistory> = emptyList()
 ) {
     val pageCount = Int.MAX_VALUE
     val initialPage = pageCount / 2
     val pagerState = rememberPagerState(initialPage = initialPage) { pageCount }
     val coroutineScope = rememberCoroutineScope()
 
-    // Track if we need to scroll to a new week
     LaunchedEffect(selectedDate) {
         val currentWeekStart = LocalDate.now()
             .with(org.threeten.bp.DayOfWeek.MONDAY)
         val selectedWeekStart = selectedDate
             .with(org.threeten.bp.DayOfWeek.MONDAY)
 
-        // Calculate week difference
         val weeksDiff = ChronoUnit.WEEKS.between(currentWeekStart, selectedWeekStart)
         val targetPage = initialPage + weeksDiff.toInt()
 
-        // Only animate if we're jumping to a different week
         if (targetPage != pagerState.currentPage) {
             coroutineScope.launch {
                 pagerState.animateScrollToPage(targetPage)
@@ -311,7 +280,7 @@ private fun DateSelectorSection(
             ) {
                 for (i in 0 until 7) {
                     val date = weekStartDate.plusDays(i.toLong())
-                    val scheduleIndicators = getScheduleIndicators(date, schedules)
+                    val scheduleIndicators = getScheduleIndicators(date, schedules, sleepHistory)
                     Box(modifier = Modifier.weight(1f)) {
                         DateChip(
                             date = date,
@@ -326,14 +295,6 @@ private fun DateSelectorSection(
     }
 }
 
-/**
- * Individual date chip in the week slider
- *
- * @param date The date this chip represents
- * @param isSelected Whether this date is currently selected
- * @param onClick Callback when chip is clicked
- * @param scheduleIndicators Schedule indicators to display
- */
 @Composable
 private fun DateChip(
     date: LocalDate,
@@ -349,7 +310,7 @@ private fun DateChip(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        color = if (isSelected) Color(0xFF4DB6AC) else MaterialTheme.colorScheme.surface,
         shadowElevation = if (isSelected) 4.dp else 2.dp
     ) {
         Column(
@@ -369,43 +330,50 @@ private fun DateChip(
                 fontWeight = FontWeight.Bold,
                 color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
             )
-            if (isSelected) {
-                Spacer(modifier = Modifier.height(10.dp))
-            } else {
-                IndicatorSection(scheduleIndicators = scheduleIndicators)
-            }
+            Spacer(modifier = Modifier.height(4.dp))
+            IndicatorSection(
+                scheduleIndicators = scheduleIndicators,
+                isSelected = isSelected
+            )
         }
     }
 }
 
-/**
- * Indicator section showing schedule type dots
- *
- * @param scheduleIndicators Indicators to display
- */
 @Composable
-private fun IndicatorSection(scheduleIndicators: ScheduleIndicators) {
+private fun IndicatorSection(
+    scheduleIndicators: ScheduleIndicators,
+    isSelected: Boolean
+) {
     Row(
-        modifier = Modifier
-            .height(10.dp)
-            .padding(top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        modifier = Modifier.height(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (scheduleIndicators.hasCompletedSession) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) Color.White else Color(0xFF4CAF50))
+            )
+        }
+        if (scheduleIndicators.hasFailedSession) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) Color.White.copy(alpha = 0.9f) else Color(0xFFEF5350))
+            )
+        }
         if (scheduleIndicators.hasOneTime) {
-            IndicatorDot(color = MaterialTheme.colorScheme.secondary)
+            IndicatorDot(color = if (isSelected) Color.White else Color(0xFF4DB6AC))
         }
         if (scheduleIndicators.hasRecurring) {
-            IndicatorDot(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+            IndicatorDot(color = if (isSelected) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
         }
     }
 }
 
-/**
- * Individual indicator dot
- *
- * @param color The color of the dot
- */
 @Composable
 private fun IndicatorDot(color: Color) {
     Box(
@@ -416,16 +384,6 @@ private fun IndicatorDot(color: Color) {
     )
 }
 
-/**
- * List of schedule cards for the selected date
- *
- * @param schedules List of schedules to display
- * @param selectedDate Currently selected date
- * @param sleepHistory Historical sleep data
- * @param onStartSleep Callback to start sleep session
- * @param onViewResults Callback to view session results
- * @param onDelete Callback to delete schedule
- */
 @Composable
 private fun ScheduleList(
     schedules: List<SleepSchedule>,
@@ -433,8 +391,13 @@ private fun ScheduleList(
     sleepHistory: List<SleepHistory>,
     onStartSleep: (String) -> Unit,
     onViewResults: (SleepHistory) -> Unit,
-    onDelete: (String) -> Unit
+    onDelete: (String) -> Unit,
+    viewModel: SleepViewModel
 ) {
+    val sessionsOnDate = sleepHistory.filter { it.startTime.toLocalDate() == selectedDate }
+    val scheduleIds = schedules.map { it.id }.toSet()
+    val orphanedSessions = sessionsOnDate.filter { it.scheduleId == null || !scheduleIds.contains(it.scheduleId) }
+    
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(bottom = 80.dp)
@@ -447,22 +410,102 @@ private fun ScheduleList(
                 completedSessions = scheduleHistory,
                 onStartSleep = { onStartSleep(schedule.id) },
                 onViewResults = onViewResults,
-                onDelete = { onDelete(schedule.id) }
+                onDelete = { onDelete(schedule.id) },
+                canStartSession = viewModel.canStartSession(selectedDate)
+            )
+        }
+        
+        items(orphanedSessions, key = { it.id }) { session ->
+            OrphanedHistoryCard(
+                session = session,
+                onClick = { onViewResults(session) }
             )
         }
     }
 }
 
-/**
- * Individual schedule card showing schedule details and actions
- *
- * @param schedule The sleep schedule to display
- * @param selectedDate Currently selected date
- * @param completedSessions Completed sessions for this schedule
- * @param onStartSleep Callback to start sleep
- * @param onViewResults Callback to view results
- * @param onDelete Callback to delete schedule
- */
+@Composable
+private fun OrphanedHistoryCard(
+    session: SleepHistory,
+    onClick: () -> Unit
+) {
+    val statusColor = when (session.status) {
+        "COMPLETED" -> Color(0xFFFFA726)
+        "EXPIRED" -> Color(0xFFEF5350)
+        "CANCELED" -> Color(0xFFEF5350)
+        else -> Color(0xFFFFA726)
+    }
+    
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = statusColor.copy(alpha = 0.25f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = if (session.status == "COMPLETED") Icons.Default.CheckCircle else Icons.Default.Cancel,
+                    contentDescription = null,
+                    tint = statusColor,
+                    modifier = Modifier.size(28.dp)
+                )
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column {
+                    val hours = session.durationMinutes / 60
+                    val minutes = session.durationMinutes % 60
+                    Text(
+                        text = "${hours}h ${minutes}m sleep",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Score: ${session.score} | ${session.category}",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    )
+                    Text(
+                        text = "(Schedule deleted)",
+                        fontSize = 11.sp,
+                        fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    )
+                }
+            }
+
+            Button(
+                onClick = onClick,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = statusColor
+                ),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = "Result",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ScheduleCard(
@@ -471,13 +514,14 @@ private fun ScheduleCard(
     completedSessions: List<SleepHistory>,
     onStartSleep: () -> Unit,
     onViewResults: (SleepHistory) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    canStartSession: Boolean
 ) {
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
             currentTime = LocalDateTime.now()
-            delay(60000) // Update every minute
+            delay(60000)
         }
     }
 
@@ -487,6 +531,7 @@ private fun ScheduleCard(
     val sessionsForThisDate = completedSessions.filter {
         it.startTime.toLocalDate() == selectedDate
     }
+    val latestSession = sessionsForThisDate.maxByOrNull { it.startTime }
 
     val dismissState = rememberSwipeToDismissBoxState()
     LaunchedEffect(dismissState.currentValue) {
@@ -511,173 +556,122 @@ private fun ScheduleCard(
         },
         enableDismissFromStartToEnd = false
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            shape = RoundedCornerShape(16.dp)
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                shape = RoundedCornerShape(16.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Bedtime, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                        }
-
-                        Spacer(modifier = Modifier.width(16.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(formatTime(schedule.sleepFrom), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                Text(" - ", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-                                Text(formatTime(schedule.sleepTo), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                            }
-
-                            Spacer(modifier = Modifier.height(4.dp))
-
-                            val recurrenceText = if (schedule.isRecurring) {
-                                formatRecurringDays(schedule.recurringDays)
-                            } else {
-                                schedule.specificDate?.let { formatDateShort(it) } ?: "One-time"
-                            }
-                            Text(recurrenceText, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-
-                            Spacer(modifier = Modifier.height(2.dp))
-
-                            val statusText = when {
-                                !schedule.isEnabled -> "Disabled"
-                                sessionsForThisDate.isNotEmpty() -> "${sessionsForThisDate.size} session${if (sessionsForThisDate.size > 1) "s" else ""} completed"
-                                isExpired -> "Expired"
-                                else -> calculateTimeUntil(scheduledDateTime, currentTime)
-                            }
-                            val statusColor = when {
-                                !schedule.isEnabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                sessionsForThisDate.isNotEmpty() -> Color(0xFF4CAF50)
-                                isExpired -> MaterialTheme.colorScheme.error
-                                else -> MaterialTheme.colorScheme.primary
-                            }
-
-                            Text(
-                                text = statusText,
-                                fontSize = 11.sp,
-                                color = statusColor,
-                                fontWeight = if (sessionsForThisDate.isNotEmpty()) FontWeight.SemiBold else FontWeight.Normal
-                            )
-                        }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF4DB6AC).copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Bedtime, null, tint = Color(0xFF4DB6AC), modifier = Modifier.size(24.dp))
                     }
 
-                    if (schedule.isEnabled && !isExpired && sessionsForThisDate.isEmpty()) {
+                    Spacer(modifier = Modifier.width(16.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(formatTime(schedule.sleepFrom), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text(" - ", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                            Text(formatTime(schedule.sleepTo), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        val recurrenceText = if (schedule.isRecurring) {
+                            formatRecurringDays(schedule.recurringDays)
+                        } else {
+                            schedule.specificDate?.let { formatDateShort(it) } ?: "One-time"
+                        }
+                        Text(recurrenceText, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        val statusText = when {
+                            !schedule.isEnabled -> "Disabled"
+                            latestSession != null -> {
+                                val hours = latestSession.durationMinutes / 60
+                                val minutes = latestSession.durationMinutes % 60
+                                "${latestSession.score} | ${latestSession.category} | ${hours}h ${minutes}m"
+                            }
+                            isExpired -> "Expired"
+                            else -> calculateTimeUntil(scheduledDateTime, currentTime)
+                        }
+                        val statusColor = when {
+                            !schedule.isEnabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            latestSession != null -> Color(0xFF4CAF50)
+                            isExpired -> MaterialTheme.colorScheme.error
+                            else -> Color(0xFF4DB6AC)
+                        }
+
+                        Text(
+                            text = statusText,
+                            fontSize = 11.sp,
+                            color = statusColor,
+                            fontWeight = if (latestSession != null) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    }
+                }
+
+                when {
+                    latestSession != null && schedule.isEnabled -> {
+                        Button(
+                            onClick = { onViewResults(latestSession) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF4DB6AC)
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(start = 8.dp)
+                        ) {
+                            Text("Result", fontSize = 14.sp, color = Color.White)
+                        }
+                    }
+                    schedule.isEnabled && canStartSession && !isExpired && sessionsForThisDate.isEmpty() -> {
                         Button(
                             onClick = onStartSleep,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF4DB6AC)
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(start = 8.dp)
+                        ) {
+                            Text("Start", fontSize = 14.sp, color = Color.White)
+                        }
+                    }
+                    schedule.isEnabled && !canStartSession && !isExpired && sessionsForThisDate.isEmpty() -> {
+                        OutlinedButton(
+                            onClick = {},
+                            enabled = false,
                             shape = RoundedCornerShape(12.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             modifier = Modifier.padding(start = 8.dp)
                         ) {
-                            Text("Start", fontSize = 14.sp)
+                            Text("Future", fontSize = 14.sp)
                         }
                     }
                 }
             }
-
-            if (sessionsForThisDate.isNotEmpty()) {
-                sessionsForThisDate.forEach { session ->
-                    CompletedSessionCard(
-                        session = session,
-                        onClick = { onViewResults(session) }
-                    )
-                }
-            }
         }
     }
 }
 
-/**
- * Card showing a completed sleep session
- *
- * @param session The completed sleep session
- * @param onClick Callback when card is clicked
- */
-@Composable
-private fun CompletedSessionCard(
-    session: SleepHistory,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF4CAF50).copy(alpha = 0.1f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    tint = Color(0xFF4CAF50),
-                    modifier = Modifier.size(20.dp)
-                )
 
-                Spacer(modifier = Modifier.width(12.dp))
 
-                Column {
-                    val hours = session.durationMinutes / 60
-                    val minutes = session.durationMinutes % 60
-                    Text(
-                        text = "${hours}h ${minutes}m sleep",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Score: ${session.score} | ${session.category}",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                }
-            }
-
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = "View",
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
-/**
- * Empty state when no schedules exist for the selected date
- *
- * @param hasSchedulesOverall Whether user has any schedules at all
- */
 @Composable
 private fun EmptyScheduleState(hasSchedulesOverall: Boolean) {
     val title = if (hasSchedulesOverall) "No Schedule For This Day" else "No Sleep Schedules"
@@ -704,14 +698,11 @@ private fun EmptyScheduleState(hasSchedulesOverall: Boolean) {
     }
 }
 
-/**
- * Calculates schedule indicators for a specific date
- *
- * @param date The date to check
- * @param schedules List of all sleep schedules
- * @return ScheduleIndicators showing what types of schedules exist
- */
-private fun getScheduleIndicators(date: LocalDate, schedules: List<SleepSchedule>): ScheduleIndicators {
+private fun getScheduleIndicators(
+    date: LocalDate,
+    schedules: List<SleepSchedule>,
+    sleepHistory: List<SleepHistory>
+): ScheduleIndicators {
     val hasOneTimeSchedule = schedules.any {
         !it.isRecurring && it.specificDate == date && it.isEnabled
     }
@@ -721,38 +712,29 @@ private fun getScheduleIndicators(date: LocalDate, schedules: List<SleepSchedule
         it.isRecurring && it.recurringDays.contains(dayOfWeekInt) && it.isEnabled
     }
 
+    val sessionsOnDate = sleepHistory.filter {
+        it.startTime.toLocalDate() == date
+    }
+
+    val hasCompletedSession = sessionsOnDate.any { it.status == "COMPLETED" }
+    val hasFailedSession = sessionsOnDate.any { it.status == "EXPIRED" || it.status == "CANCELED" }
+
     return ScheduleIndicators(
         hasOneTime = hasOneTimeSchedule,
-        hasRecurring = hasRecurringSchedule
+        hasRecurring = hasRecurringSchedule,
+        hasCompletedSession = hasCompletedSession,
+        hasFailedSession = hasFailedSession
     )
 }
 
-/**
- * Formats time in 12-hour format with AM/PM
- *
- * @param time The time to format
- * @return Formatted time string
- */
 private fun formatTime(time: LocalTime): String {
     return time.format(DateTimeFormatter.ofPattern("hh:mm a", Locale.US))
 }
 
-/**
- * Formats date in short format (MMM dd, yyyy)
- *
- * @param date The date to format
- * @return Formatted date string
- */
 private fun formatDateShort(date: LocalDate): String {
     return date.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
 }
 
-/**
- * Formats recurring days into readable string
- *
- * @param days Set of day numbers (1=Monday, 7=Sunday)
- * @return Formatted string like "Everyday", "Weekdays", or "Mon, Wed, Fri"
- */
 private fun formatRecurringDays(days: Set<Int>): String {
     if (days.size == 7) return "Everyday"
     if (days == setOf(1, 2, 3, 4, 5)) return "Weekdays"

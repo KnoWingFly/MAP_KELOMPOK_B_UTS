@@ -298,6 +298,19 @@ fun MainMenuContent(
         if (initialNavigationDone) return@LaunchedEffect
         if (currentRoute == null) return@LaunchedEffect
 
+        val canceledSession = SleepSessionService.getCanceledSession(context)
+        if (canceledSession != null) {
+            android.app.AlertDialog.Builder(context)
+                .setTitle("Session Canceled")
+                .setMessage("Your last sleep session failed because you closed the app. Sleep tracking requires the app to run in the background.")
+                .setPositiveButton("OK") { dialog, _ ->
+                    SleepSessionService.clearCanceledSession(context)
+                    dialog.dismiss()
+                }
+                .setCancelable(false)
+                .show()
+        }
+
         val activeSession = SleepSessionService.getActiveSession(context)
 
         if (activeSession != null && sleepStartTime != null) {

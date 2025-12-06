@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.threeten.bp.LocalDateTime
+import org.threeten.bp.LocalDate
 
 class SleepViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -217,6 +218,8 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
             return null
         }
 
+        val sessionStatus = if (durationMinutes >= 5) "COMPLETED" else "EXPIRED"
+
         val analysisResult = SleepAnalyzer.analyze(
             totalMinutes = durationMinutes,
             snapshots = sensorSnapshots,
@@ -238,7 +241,8 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
             sleepCycles = analysisResult.sleepCycles,
             score = analysisResult.score,
             category = analysisResult.category,
-            sensorSnapshots = sensorSnapshots
+            sensorSnapshots = sensorSnapshots,
+            status = sessionStatus
         )
 
         val durationHours = durationMinutes / 60f
@@ -258,7 +262,7 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
 
             repository.updateSleepQuality(updatedQuality).onSuccess {
                 _sleepQuality.value = updatedQuality
-                Log.d("SleepViewModel", "Sleep session ended. Duration: ${durationHours}h, Score: ${analysisResult.score}")
+                Log.d("SleepViewModel", "Sleep session ended. Duration: ${durationHours}h, Score: ${analysisResult.score}, Status: $sessionStatus")
             }.onFailure { error ->
                 _errorMessage.value = "Failed to update sleep quality: ${error.message}"
                 Log.e("SleepViewModel", "Error updating sleep quality", error)
@@ -268,6 +272,11 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         return sleepHistory
+    }
+
+    fun canStartSession(date: LocalDate): Boolean {
+        val today = LocalDate.now()
+        return !date.isAfter(today)
     }
 
     fun getSleepStatus(): SleepStatus {
@@ -407,6 +416,10 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
             hours < 9f -> "8-9 Hours"
             else -> "9+ Hours"
         }
+    }
+
+    fun setError(message: String) {
+        _errorMessage.value = message
     }
 
     fun clearError() {

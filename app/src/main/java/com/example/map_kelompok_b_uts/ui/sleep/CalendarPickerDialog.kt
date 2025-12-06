@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.map_kelompok_b_uts.data.model.SleepHistory
 import com.example.map_kelompok_b_uts.data.model.SleepSchedule
 import org.threeten.bp.LocalDate
 import org.threeten.bp.YearMonth
@@ -27,13 +28,16 @@ import java.util.*
 
 private data class CalendarScheduleIndicators(
     val hasOneTime: Boolean,
-    val hasRecurring: Boolean
+    val hasRecurring: Boolean,
+    val hasCompletedSession: Boolean,
+    val hasFailedSession: Boolean
 )
 
 @Composable
 fun CalendarPickerDialog(
     selectedDate: LocalDate,
     schedules: List<SleepSchedule>,
+    sleepHistory: List<SleepHistory> = emptyList(),
     onDateSelected: (LocalDate) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -51,7 +55,6 @@ fun CalendarPickerDialog(
             Column(
                 modifier = Modifier.padding(24.dp)
             ) {
-                // Month navigation header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -105,6 +108,7 @@ fun CalendarPickerDialog(
                     currentMonth = currentMonth,
                     selectedDate = selectedDate,
                     schedules = schedules,
+                    sleepHistory = sleepHistory,
                     onDateClick = { date ->
                         onDateSelected(date)
                         onDismiss()
@@ -138,6 +142,7 @@ private fun CalendarGrid(
     currentMonth: YearMonth,
     selectedDate: LocalDate,
     schedules: List<SleepSchedule>,
+    sleepHistory: List<SleepHistory>,
     onDateClick: (LocalDate) -> Unit
 ) {
     val firstDayOfMonth = currentMonth.atDay(1)
@@ -161,7 +166,7 @@ private fun CalendarGrid(
                         val date = currentMonth.atDay(dayIndex)
                         val isSelected = date == selectedDate
                         val isToday = date == LocalDate.now()
-                        val indicators = getScheduleIndicatorsForDate(date, schedules)
+                        val indicators = getScheduleIndicatorsForDate(date, schedules, sleepHistory)
 
                         Box(
                             modifier = Modifier
@@ -169,14 +174,13 @@ private fun CalendarGrid(
                                 .aspectRatio(1f)
                                 .padding(4.dp)
                         ) {
-                            // Date cell
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(CircleShape)
                                     .background(
                                         when {
-                                            isSelected -> MaterialTheme.colorScheme.primary
+                                            isSelected -> Color(0xFF4DB6AC)
                                             isToday -> MaterialTheme.colorScheme.primaryContainer
                                             else -> Color.Transparent
                                         }
@@ -193,25 +197,22 @@ private fun CalendarGrid(
                                         fontSize = 14.sp,
                                         fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
                                         color = when {
-                                            isSelected -> MaterialTheme.colorScheme.onPrimary
+                                            isSelected -> Color.White
                                             isToday -> MaterialTheme.colorScheme.onPrimaryContainer
                                             else -> MaterialTheme.colorScheme.onSurface
                                         }
                                     )
 
-                                    // Show indicators only if date is not selected
-                                    if (!isSelected) {
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        CalendarIndicators(
-                                            indicators = indicators,
-                                            isToday = isToday
-                                        )
-                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    CalendarIndicators(
+                                        indicators = indicators,
+                                        isSelected = isSelected,
+                                        isToday = isToday
+                                    )
                                 }
                             }
                         }
                     } else {
-                        // Empty cell for days outside current month
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -227,27 +228,42 @@ private fun CalendarGrid(
 @Composable
 private fun CalendarIndicators(
     indicators: CalendarScheduleIndicators,
+    isSelected: Boolean,
     isToday: Boolean
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.height(6.dp)
+        modifier = Modifier.height(8.dp)
     ) {
+        if (indicators.hasCompletedSession) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) Color.White else Color(0xFF4CAF50))
+            )
+        }
+        if (indicators.hasFailedSession) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) Color.White.copy(alpha = 0.9f) else Color(0xFFEF5350))
+            )
+        }
         if (indicators.hasOneTime) {
             CalendarIndicatorDot(
-                color = if (isToday)
-                    MaterialTheme.colorScheme.primary
-                else
-                    MaterialTheme.colorScheme.secondary
+                color = if (isSelected) Color.White else Color(0xFF4DB6AC)
             )
         }
         if (indicators.hasRecurring) {
             CalendarIndicatorDot(
-                color = if (isToday)
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                else
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                color = when {
+                    isSelected -> Color.White.copy(alpha = 0.7f)
+                    isToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                }
             )
         }
     }
@@ -257,16 +273,16 @@ private fun CalendarIndicators(
 private fun CalendarIndicatorDot(color: Color) {
     Box(
         modifier = Modifier
-            .size(4.dp)
+            .size(6.dp)
             .clip(CircleShape)
             .background(color)
     )
 }
 
-// im fuck up in here (hope works)
 private fun getScheduleIndicatorsForDate(
     date: LocalDate,
-    schedules: List<SleepSchedule>
+    schedules: List<SleepSchedule>,
+    sleepHistory: List<SleepHistory>
 ): CalendarScheduleIndicators {
     val hasOneTimeSchedule = schedules.any { schedule ->
         !schedule.isRecurring &&
@@ -281,8 +297,17 @@ private fun getScheduleIndicatorsForDate(
                 schedule.isEnabled
     }
 
+    val sessionsOnDate = sleepHistory.filter {
+        it.startTime.toLocalDate() == date
+    }
+
+    val hasCompletedSession = sessionsOnDate.any { it.status == "COMPLETED" }
+    val hasFailedSession = sessionsOnDate.any { it.status == "EXPIRED" || it.status == "CANCELED" }
+
     return CalendarScheduleIndicators(
         hasOneTime = hasOneTimeSchedule,
-        hasRecurring = hasRecurringSchedule
+        hasRecurring = hasRecurringSchedule,
+        hasCompletedSession = hasCompletedSession,
+        hasFailedSession = hasFailedSession
     )
 }

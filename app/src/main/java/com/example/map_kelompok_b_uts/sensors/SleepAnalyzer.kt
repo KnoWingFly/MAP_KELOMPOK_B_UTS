@@ -150,8 +150,9 @@ object SleepAnalyzer {
         if (snapshots.size < 3) return 0
         
         var count = 0
+        var isInWakePeriod = false
         
-        // Calculate moving average for comparison (more stable than single previous value)
+        // Calculate moving average for comparison
         for (i in 2 until snapshots.size) {
             val recentMovement = (snapshots[i-2].movementIntensity + snapshots[i-1].movementIntensity) / 2
             val recentSound = (snapshots[i-2].soundLevel + snapshots[i-1].soundLevel) / 2
@@ -161,8 +162,15 @@ object SleepAnalyzer {
             val movementSpike = curr.movementIntensity > recentMovement + 2.5f
             val soundSpike = curr.soundLevel > recentSound + 12f
 
-            if (movementSpike || soundSpike) {
+            val isHighActivity = movementSpike || soundSpike
+            
+            // Count continuous wake periods: start of new wake period increases count
+            if (isHighActivity && !isInWakePeriod) {
                 count++
+                isInWakePeriod = true
+            } else if (!isHighActivity && isInWakePeriod) {
+                // End of wake period
+                isInWakePeriod = false
             }
         }
         return count

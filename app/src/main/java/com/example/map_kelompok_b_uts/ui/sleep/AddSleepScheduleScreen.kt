@@ -55,6 +55,7 @@ fun AddSleepScheduleScreen(
     val scrollState = rememberScrollState()
     val isLoading by viewModel.isLoading.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
+    val existingSchedules by viewModel.sleepSchedules.collectAsState()
 
     LaunchedEffect(errorMessage) {
         errorMessage?.let {
@@ -177,7 +178,7 @@ fun AddSleepScheduleScreen(
 
                 Button(
                     onClick = {
-                        val schedule = SleepSchedule(
+                        val newSchedule = SleepSchedule(
                             id = existingSchedule?.id ?: java.util.UUID.randomUUID().toString(),
                             sleepFrom = LocalTime.of(sleepFromHour, sleepFromMinute),
                             sleepTo = LocalTime.of(sleepToHour, sleepToMinute),
@@ -187,13 +188,52 @@ fun AddSleepScheduleScreen(
                             specificDate = if (!isRecurring) selectedDate else null
                         )
 
-                        if (existingSchedule != null) {
-                            viewModel.updateSchedule(schedule)
+                        // Check for overlapping schedules
+                        val hasOverlap = if (existingSchedule == null) {
+                            // Only check for overlaps when creating new schedule, not editing
+                            existingSchedules.any { existing ->
+                                // Skip if it's the same schedule (editing case)
+                                if (existing.id == newSchedule.id) return@any false
+                                
+                                // Check if they share any days
+                                val daysOverlap = if (isRecurring && existing.isRecurring) {
+                                    selectedDays.any { existing.recurringDays.contains(it) }
+                                } else if (!isRecurring && !existing.isRecurring) {
+                                    existing.specificDate == selectedDate
+                                } else if (isRecurring && !existing.isRecurring) {
+                                    existing.specificDate?.let { date ->
+                                        selectedDays.contains(date.dayOfWeek.value)
+                                    } ?: false
+                                } else {
+                                    // !isRecurring && existing.isRecurring
+                                    existing.recurringDays.contains(selectedDate.dayOfWeek.value)
+                                }
+
+                                // If days overlap, check if time ranges overlap
+                                if (daysOverlap) {
+                                    val newFrom = LocalTime.of(sleepFromHour, sleepFromMinute)
+                                    val newTo = LocalTime.of(sleepToHour, sleepToMinute)
+                                    
+                                    // Check time overlap
+                                    timesOverlap(newFrom, newTo, existing.sleepFrom, existing.sleepTo)
+                                } else {
+                                    false
+                                }
+                            }
                         } else {
-                            viewModel.addSchedule(schedule)
+                            false
                         }
 
-                        onScheduleCreated(schedule)
+                        if (hasOverlap) {
+                            viewModel.setError("Cannot create schedule: time overlaps with an existing schedule on the same day(s)")
+                        } else {
+                            if (existingSchedule != null) {
+                                viewModel.updateSchedule(newSchedule)
+                            } else {
+                                viewModel.addSchedule(newSchedule)
+                            }
+                            onScheduleCreated(newSchedule)
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -779,4 +819,30 @@ private fun formatDate(date: LocalDate): String {
 private fun formatTimeDisplay(hour: Int, minute: Int): String {
     val displayHour = if (hour == 0) 12 else if (hour > 12) hour - 12 else hour
     return String.format("%02d:%02d", displayHour, minute)
+}
+
+private fun timesOverlap(from1: LocalTime, to1: LocalTime, from2: LocalTime, to2: LocalTime): Boolean {
+    // Handle cases where sleep time crosses midnight
+    val crosses1 = to1 < from1
+    val crosses2 = to2 < from2
+    
+    return when {
+        crosses1 && crosses2 -> {
+            // Both cross midnight - they always overlap
+            true
+        }
+        crosses1 -> {
+            // Only first crosses midnight
+            // Overlaps if from2 >= from1 OR to2 <= to1 OR to2 >= from1 OR from2 <= to1
+            from2 >= from1 || to2 <= to1 || to2 >= from1 || from2 <= to1
+        }
+        crosses2 -> {
+            // Only second crosses midnight
+            from1 >= from2 || to1 <= to2 || to1 >= from2 || from1 <= to2
+        }
+        else -> {
+            // Neither crosses midnight - standard overlap check
+            from1 < to2 && from2 < to1
+        }
+    }
 }
