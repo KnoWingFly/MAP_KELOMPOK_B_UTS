@@ -188,6 +188,7 @@ class SleepRepository {
             val userId = getUserId() ?: return Result.failure(Exception("User not authenticated"))
 
             val data = hashMapOf(
+                "scheduleId" to history.scheduleId,
                 "startTime" to history.startTime.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
                 "endTime" to history.endTime.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
                 "durationMinutes" to history.durationMinutes,
@@ -200,7 +201,8 @@ class SleepRepository {
                 "sleepCycles" to history.sleepCycles,
                 "score" to history.score,
                 "category" to history.category,
-                "timestamp" to history.timestamp.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                "timestamp" to history.timestamp.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                "status" to history.status
             )
 
             getUserSleepHistoryRef()?.document(history.id)?.set(data)?.await()
@@ -233,6 +235,7 @@ class SleepRepository {
                         val data = doc.data ?: return@mapNotNull null
                         SleepHistory(
                             id = doc.id,
+                            scheduleId = data["scheduleId"] as? String,
                             startTime = LocalDateTime.parse(data["startTime"] as String, DateTimeFormatter.ISO_LOCAL_DATE_TIME),
                             endTime = LocalDateTime.parse(data["endTime"] as String, DateTimeFormatter.ISO_LOCAL_DATE_TIME),
                             durationMinutes = (data["durationMinutes"] as Long),
@@ -245,7 +248,8 @@ class SleepRepository {
                             sleepCycles = (data["sleepCycles"] as Long).toInt(),
                             score = (data["score"] as Long).toInt(),
                             category = data["category"] as String,
-                            timestamp = LocalDateTime.parse(data["timestamp"] as String, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                            timestamp = LocalDateTime.parse(data["timestamp"] as String, DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                            status = data["status"] as? String ?: "COMPLETED"
                         )
                     } catch (e: Exception) {
                         Log.e("SleepRepository", "Error parsing sleep history", e)

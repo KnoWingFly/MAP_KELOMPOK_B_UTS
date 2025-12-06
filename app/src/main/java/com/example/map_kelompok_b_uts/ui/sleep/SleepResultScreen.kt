@@ -347,7 +347,7 @@ private fun ActivityGraphCard(
             ) {
                 Column {
                     Text(
-                        text = "Disturbances Detected",
+                        text = "Wake-Up Detections",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -359,7 +359,6 @@ private fun ActivityGraphCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-
                 Icon(
                     imageVector = Icons.Default.Notifications,
                     contentDescription = null,
@@ -367,115 +366,93 @@ private fun ActivityGraphCard(
                     modifier = Modifier.size(32.dp)
                 )
             }
-
             Spacer(modifier = Modifier.height(16.dp))
+            if (snapshots.isNotEmpty()) {
+                // Extract wake-up times
+                val wakeUpTimes = mutableListOf<org.threeten.bp.LocalDateTime>()
+                var isInWakePeriod = false
 
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(120.dp)
-            ) {
-                val width = size.width
-                val height = size.height
-                val padding = 20f
+                for (i in 2 until snapshots.size) {
+                    val recentMovement = (snapshots[i-2].movementIntensity + snapshots[i-1].movementIntensity) / 2
+                    val recentSound = (snapshots[i-2].soundLevel + snapshots[i-1].soundLevel) / 2
+                    val curr = snapshots[i]
 
-                val graphWidth = width - padding * 2
-                val graphHeight = height - padding * 2
+                    val movementSpike = curr.movementIntensity > recentMovement + 2.5f
+                    val soundSpike = curr.soundLevel > recentSound + 12f
+                    val isHighActivity = movementSpike || soundSpike
 
-                drawLine(
-                    color = Color.Gray.copy(alpha = 0.3f),
-                    start = Offset(padding, padding),
-                    end = Offset(padding, height - padding),
-                    strokeWidth = 2f
-                )
+                    if (isHighActivity && !isInWakePeriod) {
+                        wakeUpTimes.add(curr.timestamp)
+                        isInWakePeriod = true
+                    } else if (!isHighActivity && isInWakePeriod) {
+                        isInWakePeriod = false
+                    }
+                }
+                if (wakeUpTimes.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Wake-up times detected:",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
 
-                drawLine(
-                    color = Color.Gray.copy(alpha = 0.3f),
-                    start = Offset(padding, height - padding),
-                    end = Offset(width - padding, height - padding),
-                    strokeWidth = 2f
-                )
+                        wakeUpTimes.take(5).forEach { timestamp ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(vertical = 2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.BedtimeOff,
+                                    contentDescription = null,
+                                    tint = Color(0xFFF44336),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = timestamp.format(org.threeten.bp.format.DateTimeFormatter.ofPattern("HH:mm")),
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
 
-                val points = mutableListOf<Offset>()
-                val disturbancePoints = mutableListOf<Offset>()
-
-                if (snapshots.isNotEmpty()) {
-                    // Use real sensor data
-                    snapshots.forEachIndexed { index, snapshot ->
-                        val x = padding + (index.toFloat() / snapshots.size.coerceAtLeast(1)) * graphWidth
-
-                        // Combine movement and sound for activity level
-                        val activityLevel = (snapshot.movementIntensity / 10f + snapshot.soundLevel / 50f) / 2f
-                        val activity = activityLevel * graphHeight * 0.8f
-
-                        val y = height - padding - activity
-                        points.add(Offset(x, y))
-
-                        // Mark as disturbance if activity is high
-                        if (activityLevel > 0.5f) {
-                            disturbancePoints.add(Offset(x, y))
+                        if (wakeUpTimes.size > 5) {
+                            Text(
+                                text = "+ ${wakeUpTimes.size - 5} more wake-ups",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
                         }
                     }
                 } else {
-                    // Fallback to simulated data if no snapshots
-                    val segments = 20
-                    for (i in 0..segments) {
-                        val x = padding + (i.toFloat() / segments) * graphWidth
-                        val baselineY = height - padding - graphHeight / 2
-                        val activity = graphHeight * 0.1f * kotlin.math.sin(i.toFloat() * 0.5f)
-                        val y = baselineY - activity
-                        points.add(Offset(x, y))
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(80.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No wake-up events detected",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
-
-                val path = Path().apply {
-                    if (points.isNotEmpty()) {
-                        moveTo(points[0].x, points[0].y)
-                        for (i in 1 until points.size) {
-                            lineTo(points[i].x, points[i].y)
-                        }
-                    }
-                }
-
-                drawPath(
-                    path = path,
-                    color = Color(0xFF2196F3),
-                    style = Stroke(width = 3f)
-                )
-
-                disturbancePoints.forEach { point ->
-                    drawCircle(
-                        color = Color(0xFFF44336),
-                        radius = 6f,
-                        center = point
-                    )
-
-                    drawLine(
-                        color = Color(0xFFF44336).copy(alpha = 0.3f),
-                        start = point,
-                        end = Offset(point.x, height - padding),
-                        strokeWidth = 2f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f))
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(80.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Sleep session completed (no sensor data available)",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Start",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "${(totalMinutes / 60f).roundToInt()}h",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }

@@ -29,6 +29,9 @@ class SleepSessionService : Service() {
         private const val KEY_SCHEDULE_ID = "schedule_id"
         private const val KEY_START_TIME = "start_time"
         private const val KEY_IS_ACTIVE = "is_active"
+        private const val KEY_CANCELED_SCHEDULE_ID = "canceled_schedule_id"
+        private const val KEY_CANCELED_START_TIME = "canceled_start_time"
+        private const val KEY_WAS_CANCELED = "was_canceled"
 
         fun startSession(context: Context, scheduleId: String, startTime: LocalDateTime) {
             val intent = Intent(context, SleepSessionService::class.java).apply {
@@ -64,6 +67,32 @@ class SleepSessionService : Service() {
                 scheduleId to LocalDateTime.parse(startTimeStr)
             } catch (e: Exception) {
                 null
+            }
+        }
+
+        fun getCanceledSession(context: Context): Pair<String, LocalDateTime>? {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val wasCanceled = prefs.getBoolean(KEY_WAS_CANCELED, false)
+
+            if (!wasCanceled) return null
+
+            val scheduleId = prefs.getString(KEY_CANCELED_SCHEDULE_ID, null) ?: return null
+            val startTimeStr = prefs.getString(KEY_CANCELED_START_TIME, null) ?: return null
+
+            return try {
+                scheduleId to LocalDateTime.parse(startTimeStr)
+            } catch (e: Exception) {
+                null
+            }
+        }
+
+        fun clearCanceledSession(context: Context) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit().apply {
+                remove(KEY_CANCELED_SCHEDULE_ID)
+                remove(KEY_CANCELED_START_TIME)
+                putBoolean(KEY_WAS_CANCELED, false)
+                apply()
             }
         }
     }
@@ -264,6 +293,27 @@ class SleepSessionService : Service() {
             putString(KEY_START_TIME, startTime?.toString())
             apply()
         }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val scheduleId = this.scheduleId ?: prefs.getString(KEY_SCHEDULE_ID, null)
+        val startTime = this.startTime ?: kotlin.runCatching {
+            prefs.getString(KEY_START_TIME, null)?.let { LocalDateTime.parse(it) }
+        }.getOrNull()
+        
+        if (scheduleId != null && startTime != null) {
+            prefs.edit().apply {
+                putString(KEY_CANCELED_SCHEDULE_ID, scheduleId)
+                putString(KEY_CANCELED_START_TIME, startTime.toString())
+                putBoolean(KEY_WAS_CANCELED, true)
+                apply()
+            }
+        }
+        
+        stopSession()
     }
 
     override fun onDestroy() {

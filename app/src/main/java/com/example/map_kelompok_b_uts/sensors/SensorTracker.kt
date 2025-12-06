@@ -62,12 +62,12 @@ class SensorTracker(private val context: Context) : SensorEventListener {
     private var calibrationData: CalibrationData? = null
     private val soundCalibrationReadings = mutableListOf<Float>()
     private val movementCalibrationReadings = mutableListOf<Float>()
-    
+
     private val CALIBRATION_DURATION_MS = 20000L
     private val CALIBRATION_INTERVAL_MS = 2000L
-    private val SOUND_PERCENTILE = 0.75f
+    private val SOUND_PERCENTILE = 0.50f
     private val MOVEMENT_SENSITIVITY_MULTIPLIER = 2.5f
-    private val SOUND_SENSITIVITY_MULTIPLIER = 2.0f
+    private val SOUND_SENSITIVITY_MULTIPLIER = 0.5f
 
     private var lastAccelX = 0f
     private var lastAccelY = 0f
@@ -262,8 +262,8 @@ class SensorTracker(private val context: Context) : SensorEventListener {
         val rawSoundLevel = getCurrentSoundLevel(isCalibrating = false)
         val calData = calibrationData
 
-        val soundBaseline = calData?.soundBaseline ?: 0f
-        val relativeSoundLevel = (rawSoundLevel - soundBaseline).coerceAtLeast(0f)
+        val soundThreshold = calData?.soundThreshold ?: 0f
+        val relativeSoundLevel = (rawSoundLevel - soundThreshold).coerceAtLeast(0f)
 
         val smoothedMovement = if (movementHistory.isNotEmpty()) {
             movementHistory.average().toFloat()
@@ -281,7 +281,7 @@ class SensorTracker(private val context: Context) : SensorEventListener {
 
         Log.d("SensorTracker", "Snapshot: movement=$smoothedMovement, " +
                 "raw_sound=$rawSoundLevel, " +
-                "baseline=$soundBaseline, " +
+                "threshold=$soundThreshold, " +
                 "rel_sound=$relativeSoundLevel")
     }
 

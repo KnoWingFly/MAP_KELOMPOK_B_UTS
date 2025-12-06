@@ -159,6 +159,9 @@ fun WellnessNavHost(
                         showPermissionDialog = true
                     }
                 },
+                onViewResults = { sleepHistory ->
+                    navController.navigate(WellnessRoute.SleepResults.route)
+                },
                 viewModel = sleepViewModel
             )
         }
@@ -192,11 +195,29 @@ fun WellnessNavHost(
                     currentSensorData = currentSensorData,
                     sensorHistory = sensorHistory,
                     isCalibrating = isCalibrating,
-                    onWakeUp = { durationMinutes ->
-                        sleepViewModel.endSleepSession(durationMinutes)
-                        navController.navigate(WellnessRoute.SleepResults.route) {
+                    onWakeUp = { durationMinutes, shouldSave ->
+                        val result = sleepViewModel.endSleepSession(durationMinutes, shouldSave)
+                        if (result != null) {
+                            navController.navigate(WellnessRoute.SleepResults.route) {
+                                popUpTo(WellnessRoute.WellnessMain.route) {
+                                    inclusive = false
+                                }
+                                launchSingleTop = true
+                            }
+                        } else {
+                            navController.navigate(WellnessRoute.WellnessMain.route) {
+                                popUpTo(WellnessRoute.WellnessMain.route) {
+                                    inclusive = true
+                                }
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                    onBackPressed = {
+                        sleepViewModel.endSleepSession(0, shouldSave = false)
+                        navController.navigate(WellnessRoute.WellnessMain.route) {
                             popUpTo(WellnessRoute.WellnessMain.route) {
-                                inclusive = false
+                                inclusive = true
                             }
                             launchSingleTop = true
                         }
@@ -212,8 +233,8 @@ fun WellnessNavHost(
                 SleepResultsScreen(
                     sleepHistory = latestHistory,
                     onDismiss = {
-                        navController.navigate(WellnessRoute.WellnessMain.route) {
-                            popUpTo(WellnessRoute.WellnessMain.route) {
+                        navController.navigate(WellnessRoute.SleepSchedule.route) {
+                            popUpTo(WellnessRoute.SleepSchedule.route) {
                                 inclusive = true
                             }
                             launchSingleTop = true
