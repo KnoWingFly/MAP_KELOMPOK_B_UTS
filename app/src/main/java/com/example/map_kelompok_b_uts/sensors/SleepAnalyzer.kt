@@ -76,9 +76,9 @@ object SleepAnalyzer {
             else -> "Poor"
         }
 
-        Log.d("SleepAnalyzer", "Analysis: total=${totalMinutes}m, awake=${awakeMinutes}m, " +
+       /* Log.d("SleepAnalyzer", "Analysis: total=${totalMinutes}m, awake=${awakeMinutes}m, " +
                 "rem=${remMinutes}m, deep=${deepSleepMinutes}m, light=${lightSleepMinutes}m, " +
-                "efficiency=${efficiency}%, disturbances=${disturbances}, cycles=${sleepCycles}, score=${score}")
+                "efficiency=${efficiency}%, disturbances=${disturbances}, cycles=${sleepCycles}, score=${score}")*/
 
         return SleepAnalysisResult(
             totalMinutes = totalMinutes,
