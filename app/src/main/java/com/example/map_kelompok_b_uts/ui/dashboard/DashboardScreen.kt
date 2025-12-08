@@ -68,7 +68,9 @@ data class ActivityMetric(
 
 @Composable
 fun DashboardScreen(
-    email: String?,
+    username: String,
+    sleepScore: Int,
+    hydrationPercentage: Int,
     onNavigateToCamera: () -> Unit = {},
     onNavigateToWellness: (String) -> Unit = {}
 ) {
@@ -84,9 +86,6 @@ fun DashboardScreen(
     val targetCups by mainViewModel.targetCups.collectAsState()
     val currentSteps by mainViewModel.currentSteps.collectAsState()
     val stepsGoal by mainViewModel.stepsGoal.collectAsState()
-    val userInitials = remember(email) {
-        email?.substringBefore("@")?.take(3)?.uppercase() ?: "U.N"
-    }
     val moodEntries = remember {
         listOf(
             MoodEntry(LocalDate.now().minusDays(6), 4, "Great therapy session!"),
@@ -101,6 +100,7 @@ fun DashboardScreen(
     val totalMl = (currentCups * 130).toInt()
     val targetMl = (targetCups * 130).toInt()
     val hydrationProgress = if (targetMl > 0) (totalMl.toFloat() / targetMl) else 0f
+    val hydrationPercentDisplay = if (targetMl > 0) ((totalMl.toFloat() / targetMl) * 100).toInt() else 0
 
     val sleepProgress = if (sleepTarget > 0) (sleepHours / sleepTarget) else 0f
 
@@ -109,8 +109,8 @@ fun DashboardScreen(
         ActivityMetric(
             icon = Icons.Default.LocalDrink,
             title = "Hydration",
-            currentValue = "$totalMl ml",
-            targetValue = "$targetMl ml",
+            currentValue = "$hydrationPercentDisplay%",
+            targetValue = "100%",
             progress = hydrationProgress.coerceIn(0f, 1f),
             color = Color(0xFF4FC3F7),
             navigationRoute = "wellness/hydration"
@@ -118,9 +118,9 @@ fun DashboardScreen(
         ActivityMetric(
             icon = Icons.Default.Bedtime,
             title = "Sleep Quality",
-            currentValue = String.format("%.1f hour", sleepHours),
-            targetValue = String.format("%.0f hour", sleepTarget),
-            progress = sleepProgress.coerceIn(0f, 1f),
+            currentValue = "$sleepScore",
+            targetValue = "100",
+            progress = (sleepScore / 100f).coerceIn(0f, 1f),
             color = Color(0xFF9575CD),
             navigationRoute = "wellness/sleep"
         ),
@@ -135,7 +135,9 @@ fun DashboardScreen(
         )
     )
     DashboardScreenContent(
-        userInitials = userInitials,
+        username = username,
+        sleepScore = sleepScore,
+        hydrationPercentage = hydrationPercentage,
         moodEntries = moodEntries,
         activities = activities,
         latestDetection = latestDetection,
@@ -146,7 +148,9 @@ fun DashboardScreen(
 
 @Composable
 private fun DashboardScreenContent(
-    userInitials: String,
+    username: String,
+    sleepScore: Int,
+    hydrationPercentage: Int,
     moodEntries: List<MoodEntry>,
     activities: List<ActivityMetric>,
     latestDetection: DetectionHistoryItem?,
@@ -184,8 +188,12 @@ private fun DashboardScreenContent(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            DashboardHeader(userInitials = userInitials)
-            MentalHealthScoreCard(greeting = greeting)
+            DashboardHeader(username = username)
+            MentalHealthScoreCard(
+                greeting = greeting,
+                sleepScore = sleepScore,
+                hydrationPercentage = hydrationPercentage
+            )
             CalendarSection(
                 currentMonth = currentMonth,
                 currentWeekStart = currentWeekStart,
@@ -238,7 +246,7 @@ private fun DashboardScreenContent(
 }
 
 @Composable
-private fun DashboardHeader(userInitials: String) {
+private fun DashboardHeader(username: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -248,6 +256,11 @@ private fun DashboardHeader(userInitials: String) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            val displayInitials = if (username.isNotEmpty()) {
+                username.take(2).uppercase()
+            } else {
+                "UN"
+            }
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -256,14 +269,14 @@ private fun DashboardHeader(userInitials: String) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = userInitials,
+                    text = displayInitials,
                     color = MaterialTheme.colorScheme.onPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
             Text(
-                text = userInitials,
+                text = username.ifEmpty { "User" },
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
@@ -273,20 +286,27 @@ private fun DashboardHeader(userInitials: String) {
 }
 
 @Composable
-private fun MentalHealthScoreCard(greeting: String) {
+private fun MentalHealthScoreCard(
+    greeting: String,
+    sleepScore: Int,
+    hydrationPercentage: Int
+) {
+    val sleepProgress = (sleepScore / 100f).coerceIn(0f, 1f)
+    val hydrationProgress = (hydrationPercentage / 100f).coerceIn(0f, 1f)
+
     val animatedProgress1 = remember { Animatable(0f) }
     val animatedProgress2 = remember { Animatable(0f) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(sleepScore, hydrationPercentage) {
         launch {
             animatedProgress1.animateTo(
-                targetValue = 0.40f,
+                targetValue = sleepProgress,
                 animationSpec = tween(1000, easing = EaseOutCubic)
             )
         }
         launch {
             animatedProgress2.animateTo(
-                targetValue = 0.60f,
+                targetValue = hydrationProgress,
                 animationSpec = tween(1000, easing = EaseOutCubic)
             )
         }
@@ -321,15 +341,15 @@ private fun MentalHealthScoreCard(greeting: String) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 CircularProgressIndicator(
-                    icon = Icons.Default.EmojiEmotions,
+                    icon = Icons.Default.Bedtime,
                     progress = animatedProgress1.value,
-                    label = "40%",
-                    color = Color(0xFF4CAF93)
+                    label = "$sleepScore",
+                    color = Color(0xFF9575CD)
                 )
                 CircularProgressIndicator(
                     icon = Icons.Default.WaterDrop,
                     progress = animatedProgress2.value,
-                    label = "60%",
+                    label = "$hydrationPercentage%",
                     color = Color(0xFF4FC3F7)
                 )
             }

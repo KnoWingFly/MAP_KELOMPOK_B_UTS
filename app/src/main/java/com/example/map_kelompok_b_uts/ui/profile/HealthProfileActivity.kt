@@ -280,9 +280,7 @@ fun HealthProfileScreen(
         onGenderSelect = viewModel::updateGender,
         onHeightChange = viewModel::updateHeight,
         onWeightChange = viewModel::updateWeight,
-        onActivityLevelSelect = viewModel::updateActivityLevel,
-        onSave = { viewModel.saveProfile(onComplete) },
-        onSkip = { viewModel.skipProfile(onComplete) }
+        onSave = { viewModel.saveProfile(onComplete) }
     )
 }
 
@@ -296,12 +294,10 @@ fun HealthProfileContent(
     onGenderSelect: (Gender) -> Unit,
     onHeightChange: (String) -> Unit,
     onWeightChange: (String) -> Unit,
-    onActivityLevelSelect: (ActivityLevel) -> Unit,
-    onSave: () -> Unit,
-    onSkip: () -> Unit
+    onSave: () -> Unit
 ) {
     var currentStep by remember { mutableIntStateOf(0) }
-    val totalSteps = 3
+    val totalSteps = 2
 
     BackHandler(enabled = currentStep > 0) {
         currentStep--
@@ -345,8 +341,7 @@ fun HealthProfileContent(
         Text(
             text = when (currentStep) {
                 0 -> "About You"
-                1 -> "Your Metrics"
-                else -> "Your Lifestyle"
+                else -> "Your Metrics"
             },
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
@@ -356,8 +351,7 @@ fun HealthProfileContent(
         Text(
             text = when (currentStep) {
                 0 -> "Let's get some basic information."
-                1 -> "This helps us calculate your BMI."
-                else -> "How active are you on a regular basis?"
+                else -> "This helps us calculate your BMI."
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -389,8 +383,7 @@ fun HealthProfileContent(
             ) {
                 when (step) {
                     0 -> Step0_Vitals(state, onAgeChange, onGenderSelect, state.isLoading)
-                    1 -> Step1_Metrics(state, onHeightChange, onWeightChange, state.isLoading)
-                    2 -> Step2_Lifestyle(state, onActivityLevelSelect, state.isLoading)
+                    else -> Step1_Metrics(state, onHeightChange, onWeightChange, state.isLoading)
                 }
             }
         }
@@ -402,47 +395,26 @@ fun HealthProfileContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OutlinedButton(
-                onClick = onSkip,
-                enabled = !state.isLoading,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(56.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text(
-                    text = "Skip",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
 
             if (currentStep == totalSteps - 1) {
-                // Last step: Show Save button
                 val isFormValid = state.age.isNotEmpty() && state.gender != null &&
-                        state.height.isNotEmpty() && state.weight.isNotEmpty() &&
-                        state.activityLevel != null
+                        state.height.isNotEmpty() && state.weight.isNotEmpty()
 
                 ActionButton(
                     text = "Save & Continue",
                     onClick = onSave,
                     isEnabled = isFormValid && !state.isLoading,
                     isLoading = state.isLoading,
-                    modifier = Modifier.weight(1.5f)
+                    modifier = Modifier.fillMaxWidth()
                 )
             } else {
-                // Steps 0 or 1: Show Next button
-                val isStepValid = when (currentStep) {
-                    0 -> state.age.isNotEmpty() && state.gender != null
-                    1 -> state.height.isNotEmpty() && state.weight.isNotEmpty()
-                    else -> false
-                }
+                val isStepValid = state.age.isNotEmpty() && state.gender != null
                 ActionButton(
                     text = "Next",
                     onClick = { currentStep++ },
                     isEnabled = isStepValid && !state.isLoading,
                     icon = Icons.AutoMirrored.Filled.NavigateNext,
-                    modifier = Modifier.weight(1.5f)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }

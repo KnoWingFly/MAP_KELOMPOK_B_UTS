@@ -31,18 +31,17 @@ import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
  */
 @Composable
 fun ProfileScreen(
-    email: String?,
+    username: String,
+    email: String,
     isDarkMode: Boolean,
     onDarkModeChange: (Boolean) -> Unit,
     onSignOut: () -> Unit,
     onNavigateToSettings: () -> Unit,
-    onNavigateToAbout: () -> Unit
+    onNavigateToAbout: () -> Unit,
+    onEditProfile: () -> Unit = {}
 ) {
-    val username = remember(email) {
-        email?.substringBefore("@") ?: "User"
-    }
-    val userInitials = remember(email) {
-        email?.substringBefore("@")?.take(3)?.uppercase() ?: "U.N"
+    val userInitials = remember(username) {
+        if (username.isNotEmpty()) username.take(2).uppercase() else "UN"
     }
 
     // LazyColumn makes the screen scrollable and is efficient for long lists.
@@ -65,8 +64,8 @@ fun ProfileScreen(
         // --- Profile Header ---
         item {
             ProfileHeader(
-                name = username,
-                email = email ?: "No email provided",
+                name = username.ifEmpty { "User" },
+                email = email,
                 userInitials = userInitials
             )
         }
@@ -83,9 +82,9 @@ fun ProfileScreen(
                 )
                 SettingsActionsCard(
                     onSettingsClick = onNavigateToSettings,
-                    onAboutClick = onNavigateToAbout
+                    onAboutClick = onNavigateToAbout,
+                    onEditProfileClick = onEditProfile
                 )
-                // Pass the sign-out action down to the logout card.
                 LogoutCard(onSignOut = onSignOut)
             }
         }
@@ -228,7 +227,8 @@ fun DarkModeToggle(
 fun SettingsActionsCard(
     modifier: Modifier = Modifier,
     onSettingsClick: () -> Unit,
-    onAboutClick: () -> Unit
+    onAboutClick: () -> Unit,
+    onEditProfileClick: () -> Unit = {}
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -237,11 +237,20 @@ fun SettingsActionsCard(
     ) {
         Column {
             SettingsItem(
+                icon = Icons.Default.Edit,
+                text = "Edit Profile",
+                onClick = onEditProfileClick
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                thickness = DividerDefaults.Thickness,
+                color = DividerDefaults.color
+            )
+            SettingsItem(
                 icon = Icons.Default.Settings,
                 text = "Settings",
                 onClick = onSettingsClick
             )
-            // Visual separator between items
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 thickness = DividerDefaults.Thickness,
@@ -319,13 +328,14 @@ fun ProfileScreenPreview() {
         Surface(color = MaterialTheme.colorScheme.background) {
             // Provide empty lambdas for actions in the preview.
             ProfileScreen(
+                username = "benarief29",
                 email = "benarief29@gmail.com",
                 isDarkMode = false,
                 onDarkModeChange = {},
                 onSignOut = {},
                 onNavigateToSettings = {},
-                onNavigateToAbout = {}
-
+                onNavigateToAbout = {},
+                onEditProfile = {}
             )
         }
     }
@@ -338,12 +348,14 @@ fun ProfileScreenPreviewDark() {
         Surface(color = MaterialTheme.colorScheme.background) {
             // Provide empty lambdas for actions in the preview.
             ProfileScreen(
-                email = "fernando.sunarto@facewell.com",
+                username = "fernando",
+                email = "fernando@facewell.com",
                 isDarkMode = true,
                 onDarkModeChange = {},
                 onSignOut = {},
                 onNavigateToSettings = {},
-                onNavigateToAbout = {}
+                onNavigateToAbout = {},
+                onEditProfile = {}
             )
         }
     }

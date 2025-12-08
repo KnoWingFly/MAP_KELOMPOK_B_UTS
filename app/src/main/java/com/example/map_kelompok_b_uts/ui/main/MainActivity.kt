@@ -175,7 +175,6 @@ class MainMenuActivity : ComponentActivity() {
                                     else -> {
                                         Log.d("MainMenuActivity", "Showing main content")
                                         MainMenuContent(
-                                            email = authState.user?.email,
                                             isDarkMode = isDarkMode,
                                             onDarkModeChange = { userChoice ->
                                                 userSelectedDarkMode = userChoice
@@ -269,7 +268,6 @@ class MainMenuActivity : ComponentActivity() {
 
 @Composable
 fun MainMenuContent(
-    email: String?,
     isDarkMode: Boolean,
     onDarkModeChange: (Boolean) -> Unit,
     onSignOut: () -> Unit,
@@ -286,10 +284,16 @@ fun MainMenuContent(
 
     val sleepViewModel: com.example.map_kelompok_b_uts.ui.sleep.SleepViewModel =
         androidx.lifecycle.viewmodel.compose.viewModel()
+    val mainViewModel: MainViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 
     val context = LocalContext.current
     val sleepStartTime by sleepViewModel.sleepStartTime.collectAsState()
     val sleepHistory by sleepViewModel.sleepHistory.collectAsState()
+    val username by mainViewModel.username.collectAsState()
+    val email by mainViewModel.email.collectAsState()
+    val sleepScore by mainViewModel.sleepScore.collectAsState()
+    val currentCups by mainViewModel.currentCups.collectAsState()
+    val targetCups by mainViewModel.targetCups.collectAsState()
 
     var hasNavigatedToSession by remember { mutableStateOf(false) }
     var initialNavigationDone by remember { mutableStateOf(false) }
@@ -381,8 +385,11 @@ fun MainMenuContent(
             modifier = Modifier.padding(paddingValues)
         ) {
             composable(Screen.Dashboard.route) {
+                val hydrationPercentage = if (targetCups > 0) ((currentCups / targetCups) * 100).toInt() else 0
                 DashboardScreen(
-                    email = email,
+                    username = username,
+                    sleepScore = sleepScore,
+                    hydrationPercentage = hydrationPercentage,
                     onNavigateToCamera = {
                         navController.navigate(Screen.FaceDetection.route) {
                             popUpTo(navController.graph.startDestinationId) {
@@ -404,7 +411,14 @@ fun MainMenuContent(
             }
 
             composable(Screen.Profile.route) {
+                val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+                    contract = androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+                ) {
+                    mainViewModel.refreshUsername()
+                }
+
                 ProfileScreen(
+                    username = username,
                     email = email,
                     isDarkMode = isDarkMode,
                     onDarkModeChange = onDarkModeChange,
@@ -414,6 +428,13 @@ fun MainMenuContent(
                     },
                     onNavigateToAbout = {
                         navController.navigate(Screen.About.route)
+                    },
+                    onEditProfile = {
+                        val intent = android.content.Intent(
+                            context,
+                            com.example.map_kelompok_b_uts.ui.profile.EditHealthProfileActivity::class.java
+                        )
+                        launcher.launch(intent)
                     }
                 )
             }
