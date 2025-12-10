@@ -55,6 +55,7 @@ import com.example.map_kelompok_b_uts.ui.onboarding.OnboardingScreen
 import com.example.map_kelompok_b_uts.R
 import com.example.map_kelompok_b_uts.data.repo.AuthRepository
 import com.example.map_kelompok_b_uts.data.local.OnboardingPreferences
+import com.example.map_kelompok_b_uts.data.local.SessionPreferences
 import com.example.map_kelompok_b_uts.ui.profile.HealthProfileActivity
 import com.example.map_kelompok_b_uts.ui.profile.UsernameSetupActivity
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
@@ -62,7 +63,6 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.launch
 
-// AuthViewModelFactory.kt
 class AuthViewModelFactory(private val repository: AuthRepository) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(AuthViewModel::class.java)) {
@@ -85,16 +85,18 @@ class AuthActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     val onboardingPrefs = remember { OnboardingPreferences(this) }
+                    val sessionPrefs = remember { SessionPreferences(this) }
+                    val authRepository = remember { AuthRepository(this) }
                     val isOnboardingCompleted by onboardingPrefs.isOnboardingCompleted.collectAsState(initial = false)
                     val scope = rememberCoroutineScope()
 
                     if (isOnboardingCompleted) {
-                        val authRepository = remember { AuthRepository(this) }
                         val authViewModel: AuthViewModel = viewModel(
                             factory = AuthViewModelFactory(authRepository)
                         )
                         AuthScreen(
                             viewModel = authViewModel,
+                            sessionPrefs = sessionPrefs,
                             onResetOnboarding = {
                                 scope.launch {
                                     onboardingPrefs.resetOnboarding()
@@ -119,6 +121,7 @@ class AuthActivity : ComponentActivity() {
 @Composable
 fun AuthScreen(
     viewModel: AuthViewModel,
+    sessionPrefs: SessionPreferences,
     onResetOnboarding: () -> Unit
 ) {
     val authState by viewModel.authState.collectAsStateWithLifecycle()
@@ -131,7 +134,8 @@ fun AuthScreen(
 
     LaunchedEffect(authState.navigationDestination) {
         authState.navigationDestination?.let { destination ->
-            viewModel.clearNavigationDestination()
+            val shouldRemember = authState.rememberMe
+            sessionPrefs.setRememberMe(shouldRemember)
 
             val intent = when (destination) {
                 NavigationDestination.USERNAME_SETUP -> Intent(context, UsernameSetupActivity::class.java)
@@ -203,7 +207,14 @@ fun AuthScreen(
         onValidatePassword = viewModel::validatePassword,
         onSendVerification = viewModel::sendEmailVerification,
         onReloadUser = viewModel::reloadUser,
-        onResetOnboarding = onResetOnboarding
+        onResetOnboarding = onResetOnboarding,
+        onPasswordReset = viewModel::sendPasswordReset,
+        onSignOut = {
+            coroutineScope.launch {
+                sessionPrefs.clearSession()
+                viewModel.signOut()
+            }
+        }
     )
 }
 
@@ -218,6 +229,8 @@ fun AuthScreenContent(
     onSendVerification: () -> Unit,
     onReloadUser: () -> Unit,
     onResetOnboarding: () -> Unit,
+    onPasswordReset: (String) -> Unit,
+    onSignOut: () -> Unit,
     initialTab: Int = 0
 ) {
     var selectedTab by remember { mutableIntStateOf(initialTab) }
@@ -227,6 +240,7 @@ fun AuthScreenContent(
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var rememberMe by remember { mutableStateOf(false) }
+    var showForgotPasswordDialog by remember { mutableStateOf(false) }
 
     val isFormValid = email.isNotEmpty() && password.isNotEmpty() &&
             (!isSignUp || (password == confirmPassword && passwordValidation.isLengthValid))
@@ -352,7 +366,7 @@ fun AuthScreenContent(
                     )
 
                     TextButton(
-                        onClick = { },
+                        onClick = { showForgotPasswordDialog = true },
                         enabled = !authState.isLoading
                     ) {
                         Text(
@@ -404,9 +418,117 @@ fun AuthScreenContent(
         if (authState.isSignedIn && !authState.isEmailVerified) {
             EmailVerificationDialog(
                 isLoading = authState.isLoading,
+                cooldownSeconds = authState.resendCooldownSeconds,
                 onResend = onSendVerification,
-                onReload = onReloadUser
+                onReload = onReloadUser,
+                onSignOut = onSignOut
             )
+        }
+
+        if (showForgotPasswordDialog) {
+            ForgotPasswordDialog(
+                isLoading = authState.isLoading,
+                onDismiss = { showForgotPasswordDialog = false },
+                onSubmit = { resetEmail ->
+                    onPasswordReset(resetEmail)
+                    showForgotPasswordDialog = false
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ForgotPasswordDialog(
+    isLoading: Boolean,
+    onDismiss: () -> Unit,
+    onSubmit: (String) -> Unit
+) {
+    var email by remember { mutableStateOf("") }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            )
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LockReset,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(48.dp)
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Reset Password",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Enter your email address and we'll send you a link to reset your password.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+                
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email") },
+                    leadingIcon = {
+                        Icon(Icons.Default.Email, contentDescription = null)
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isLoading,
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp)
+                )
+                
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp),
+                        enabled = !isLoading
+                    ) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = { onSubmit(email) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp),
+                        enabled = !isLoading && email.isNotEmpty() && email.contains("@")
+                    ) {
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Send")
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -735,8 +857,10 @@ private fun GoogleSignInButton(onClick: () -> Unit, isEnabled: Boolean) {
 @Composable
 private fun EmailVerificationDialog(
     isLoading: Boolean,
+    cooldownSeconds: Int,
     onResend: () -> Unit,
-    onReload: () -> Unit
+    onReload: () -> Unit,
+    onSignOut: () -> Unit
 ) {
     Dialog(onDismissRequest = { }) {
         Card(
@@ -782,25 +906,42 @@ private fun EmailVerificationDialog(
                         color = MaterialTheme.colorScheme.primary
                     )
                 } else {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        OutlinedButton(
-                            onClick = onResend,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Resend")
+                            OutlinedButton(
+                                onClick = onResend,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(8.dp),
+                                enabled = cooldownSeconds == 0
+                            ) {
+                                if (cooldownSeconds > 0) {
+                                    Text("${cooldownSeconds}s")
+                                } else {
+                                    Text("Resend")
+                                }
+                            }
+                            Button(
+                                onClick = onReload,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text("I've Verified")
+                            }
                         }
-                        Button(
-                            onClick = {
-                                onReload()
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text("I've Verified")
+                        
+                        Spacer(modifier = Modifier.height(16.dp))
+                        
+                        TextButton(onClick = onSignOut) {
+                            Text(
+                                text = "Sign Out",
+                                color = MaterialTheme.colorScheme.error
+                            )
                         }
                     }
                 }
@@ -834,7 +975,9 @@ private fun AuthScreenContentPreviewLight() {
             onValidatePassword = {},
             onSendVerification = {},
             onReloadUser = {},
-            onResetOnboarding = {}
+            onResetOnboarding = {},
+            onPasswordReset = {},
+            onSignOut = {}
         )
     }
 }
@@ -853,7 +996,9 @@ private fun AuthScreenContentSignUpPreviewLight() {
             onSendVerification = {},
             onReloadUser = {},
             initialTab = 1,
-            onResetOnboarding = {}
+            onResetOnboarding = {},
+            onPasswordReset = {},
+            onSignOut = {}
         )
     }
 }
@@ -871,7 +1016,9 @@ private fun AuthScreenContentPreviewDark() {
             onValidatePassword = {},
             onSendVerification = {},
             onReloadUser = {},
-            onResetOnboarding = {}
+            onResetOnboarding = {},
+            onPasswordReset = {},
+            onSignOut = {}
         )
     }
 }
@@ -890,7 +1037,9 @@ private fun AuthScreenContentSignUpPreviewDark() {
             onSendVerification = {},
             onReloadUser = {},
             initialTab = 1,
-            onResetOnboarding = {}
+            onResetOnboarding = {},
+            onPasswordReset = {},
+            onSignOut = {}
         )
     }
 }

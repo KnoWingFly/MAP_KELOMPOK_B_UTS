@@ -3,6 +3,8 @@ package com.example.map_kelompok_b_uts.ui.auth
 import androidx.lifecycle.*
 import com.example.map_kelompok_b_uts.data.repo.AuthRepository
 import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -16,7 +18,9 @@ data class AuthState(
     val verificationMessage: String? = null,
     val needsUsername: Boolean = false,
     val needsHealthProfile: Boolean = false,
-    val navigationDestination: NavigationDestination? = null
+    val navigationDestination: NavigationDestination? = null,
+    val resendCooldownSeconds: Int = 0,
+    val passwordResetSent: Boolean = false
 )
 
 enum class NavigationDestination {
@@ -35,6 +39,8 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
     open val authState: StateFlow<AuthState> = _authState.asStateFlow()
     private val _passwordValidation = MutableStateFlow(PasswordValidation())
     open val passwordValidation: StateFlow<PasswordValidation> = _passwordValidation.asStateFlow()
+    
+    private var cooldownJob: Job? = null
 
     init {
         checkCurrentUser()
@@ -112,7 +118,6 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
         }
     }
 
-    // *** NEW: Add method to refresh profile status ***
     fun refreshProfileStatus() {
         viewModelScope.launch {
             val currentUser = authRepository.currentUser
@@ -124,7 +129,7 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
 
     fun signInWithEmail(emailOrUsername: String, password: String, rememberMe: Boolean) {
         viewModelScope.launch {
-            _authState.value = _authState.value.copy(isLoading = true, errorMessage = null)
+            _authState.value = _authState.value.copy(isLoading = true, errorMessage = null, rememberMe = rememberMe)
             val result = authRepository.signInWithEmailOrUsername(emailOrUsername, password)
             result.fold(
                 onSuccess = { user ->
@@ -133,7 +138,8 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
                             isLoading = false,
                             isSignedIn = true,
                             user = user,
-                            isEmailVerified = true
+                            isEmailVerified = true,
+                            rememberMe = rememberMe
                         )
                         checkUserProfileAndNavigate(user.uid)
                     } else {
@@ -142,6 +148,7 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
                             isSignedIn = true,
                             user = user,
                             isEmailVerified = false,
+                            rememberMe = rememberMe,
                             verificationMessage = "Please verify your email first"
                         )
                     }
@@ -158,7 +165,7 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
 
     fun signUpWithEmail(email: String, password: String, rememberMe: Boolean) {
         viewModelScope.launch {
-            _authState.value = _authState.value.copy(isLoading = true, errorMessage = null)
+            _authState.value = _authState.value.copy(isLoading = true, errorMessage = null, rememberMe = rememberMe)
             val result = authRepository.signUpWithEmail(email, password)
             result.fold(
                 onSuccess = { user ->
@@ -168,8 +175,10 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
                         user = user,
                         isEmailVerified = false,
                         verificationMessage = "Verification email sent!",
-                        needsUsername = true
+                        needsUsername = true,
+                        rememberMe = rememberMe
                     )
+                    startResendCooldown()
                 },
                 onFailure = { exception ->
                     _authState.value = _authState.value.copy(
@@ -208,12 +217,15 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
 
     fun signOut() {
         viewModelScope.launch {
+            cooldownJob?.cancel()
             authRepository.signOut()
             _authState.value = AuthState()
         }
     }
 
     fun sendEmailVerification() {
+        if (_authState.value.resendCooldownSeconds > 0) return
+        
         viewModelScope.launch {
             _authState.value = _authState.value.copy(isLoading = true)
             val result = authRepository.sendEmailVerification()
@@ -223,15 +235,59 @@ open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel
                         isLoading = false,
                         verificationMessage = "Verification email sent!"
                     )
+                    startResendCooldown()
+                },
+                onFailure = { exception ->
+                    val errorMsg = exception.message ?: "Failed to send verification email"
+                    val userFriendlyMsg = if (errorMsg.contains("blocked", ignoreCase = true)) {
+                        "Too many requests. Please wait before trying again."
+                    } else {
+                        "Failed to send verification email: $errorMsg"
+                    }
+                    _authState.value = _authState.value.copy(
+                        isLoading = false,
+                        errorMessage = userFriendlyMsg
+                    )
+                    startResendCooldown()
+                }
+            )
+        }
+    }
+    
+    private fun startResendCooldown() {
+        cooldownJob?.cancel()
+        cooldownJob = viewModelScope.launch {
+            for (i in 60 downTo 0) {
+                _authState.value = _authState.value.copy(resendCooldownSeconds = i)
+                if (i > 0) delay(1000)
+            }
+        }
+    }
+
+    fun sendPasswordReset(email: String) {
+        viewModelScope.launch {
+            _authState.value = _authState.value.copy(isLoading = true, errorMessage = null, passwordResetSent = false)
+            val result = authRepository.sendPasswordResetEmail(email)
+            result.fold(
+                onSuccess = {
+                    _authState.value = _authState.value.copy(
+                        isLoading = false,
+                        passwordResetSent = true,
+                        verificationMessage = "Password reset email sent!"
+                    )
                 },
                 onFailure = { exception ->
                     _authState.value = _authState.value.copy(
                         isLoading = false,
-                        errorMessage = "Failed to send verification email: ${exception.message}"
+                        errorMessage = "Failed to send reset email: ${exception.message}"
                     )
                 }
             )
         }
+    }
+    
+    fun clearPasswordResetSent() {
+        _authState.value = _authState.value.copy(passwordResetSent = false)
     }
 
     fun reloadUser() {

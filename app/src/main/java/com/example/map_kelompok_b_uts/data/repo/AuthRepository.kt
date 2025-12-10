@@ -90,6 +90,15 @@ class AuthRepository(private val context: Context) {
         }
     }
 
+    suspend fun sendPasswordResetEmail(email: String): Result<Unit> {
+        return try {
+            firebaseAuth.sendPasswordResetEmail(email).await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun reloadUser(): Result<Boolean> {
         return try {
             currentUser?.reload()?.await()
