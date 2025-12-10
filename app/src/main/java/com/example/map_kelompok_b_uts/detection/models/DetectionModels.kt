@@ -44,7 +44,8 @@ data class FaceDetectionUiState(
     val currentState: DetectionState = DetectionState.Idle,
     val history: List<DetectionHistoryItem> = emptyList(),
     val showInfoDialog: Boolean = false,
-    val processingProgress: Float = 0f // For the loading indicator, from 0.0 to 1.0
+    val processingProgress: Float = 0f,
+    val threshold: Float = 0.5f
 )
 
 /*================================== More Explanation ================================== */

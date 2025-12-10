@@ -39,7 +39,6 @@ android {
     kotlinOptions {
         jvmTarget = "11"
     }
-
     buildFeatures {
         compose = true
     }
@@ -89,6 +88,11 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.threetenabp)
     implementation(libs.androidx.work.runtime.ktx)
+
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.gson)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.logging)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

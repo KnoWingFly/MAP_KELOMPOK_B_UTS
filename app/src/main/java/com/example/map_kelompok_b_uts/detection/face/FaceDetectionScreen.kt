@@ -25,7 +25,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -36,7 +35,6 @@ import com.example.map_kelompok_b_uts.detection.models.DetectionState
 import com.example.map_kelompok_b_uts.detection.models.FaceDetectionUiState
 import com.example.map_kelompok_b_uts.detection.result.DetectionResultScreen
 import com.example.map_kelompok_b_uts.detection.viewmodels.FaceDetectionViewModel
-import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
@@ -66,12 +64,8 @@ fun FaceDetectionScreen(
         }
     }
 
-    // --- FIX ---
-    // 1. Declare the launcher variable as nullable.
     var cameraPermissionLauncher: ManagedActivityResultLauncher<String, Boolean>? = null
 
-    // 2. Assign the launcher in rememberLauncherForActivityResult.
-    //    The lambda can now safely reference the variable.
     cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
@@ -84,13 +78,11 @@ fun FaceDetectionScreen(
                     actionLabel = "Retry"
                 )
                 if (result == SnackbarResult.ActionPerformed) {
-                    // 3. Use the (now-initialized) launcher.
                     cameraPermissionLauncher?.launch(Manifest.permission.CAMERA)
                 }
             }
         }
     }
-    // --- END FIX ---
 
     when (val state = uiState.currentState) {
         is DetectionState.CameraOpen -> {
@@ -122,6 +114,17 @@ fun FaceDetectionScreen(
                 onClose = { viewModel.returnToIdle() }
             )
         }
+        is DetectionState.Error -> {
+            Scaffold(
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+            ) { paddingValues ->
+                ErrorContent(
+                    modifier = Modifier.padding(paddingValues),
+                    message = state.message,
+                    onRetry = { viewModel.returnToIdle() }
+                )
+            }
+        }
         else -> {
             Scaffold(
                 snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
@@ -129,24 +132,65 @@ fun FaceDetectionScreen(
                 FaceDetectionScreenContent(
                     modifier = Modifier.padding(paddingValues),
                     uiState = uiState,
-                    // 4. Use the nullable launcher variable to launch the permission request.
                     onCameraClick = { cameraPermissionLauncher?.launch(Manifest.permission.CAMERA) },
                     onGalleryClick = { galleryLauncher.launch("image/*") },
                     onClearHistory = { viewModel.clearHistory() },
                     onDeleteItem = { itemId -> viewModel.deleteHistoryItem(itemId) },
                     onShowInfo = { viewModel.showInfoDialog() },
-                    onDismissInfo = { viewModel.hideInfoDialog() }
+                    onDismissInfo = { viewModel.hideInfoDialog() },
+                    onThresholdChange = { viewModel.updateThreshold(it) }
                 )
             }
         }
     }
 }
 
-// (All other composables below this line remain exactly the same as before)
-// FaceDetectionScreenContent
-// InstructionCard
-// FeaturesCard
-// ...etc.
+@Composable
+private fun ErrorContent(
+    modifier: Modifier = Modifier,
+    message: String,
+    onRetry: () -> Unit
+) {
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Error,
+                contentDescription = null,
+                modifier = Modifier.size(64.dp),
+                tint = MaterialTheme.colorScheme.error
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "Analysis Failed",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            Button(
+                onClick = onRetry,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Go Back")
+            }
+        }
+    }
+}
 
 @Composable
 private fun FaceDetectionScreenContent(
@@ -157,7 +201,8 @@ private fun FaceDetectionScreenContent(
     onClearHistory: () -> Unit,
     onDeleteItem: (String) -> Unit,
     onShowInfo: () -> Unit,
-    onDismissInfo: () -> Unit
+    onDismissInfo: () -> Unit,
+    onThresholdChange: (Float) -> Unit
 ) {
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -189,6 +234,12 @@ private fun FaceDetectionScreenContent(
                 InstructionCard(
                     onCameraClick = onCameraClick,
                     onGalleryClick = onGalleryClick
+                )
+            }
+            item {
+                SensitivityCard(
+                    threshold = uiState.threshold,
+                    onThresholdChange = onThresholdChange
                 )
             }
             item { FeaturesCard() }
@@ -244,13 +295,13 @@ private fun InstructionCard(onCameraClick: () -> Unit, onGalleryClick: () -> Uni
         ) {
             Icon(Icons.Default.EmojiEmotions, null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
             Text(
-                "Mood & Emotion Checkup",
+                "Depression Detection",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
             Text(
-                "Get an AI-based mood analysis from your facial expression.",
+                "Get an AI-based analysis from your facial expression to detect signs of depression.",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -273,6 +324,69 @@ private fun InstructionCard(onCameraClick: () -> Unit, onGalleryClick: () -> Uni
 }
 
 @Composable
+private fun SensitivityCard(
+    threshold: Float,
+    onThresholdChange: (Float) -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(2.dp, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Detection Sensitivity",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    "${(threshold * 100).toInt()}%",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Slider(
+                value = threshold,
+                onValueChange = onThresholdChange,
+                valueRange = 0.3f..0.7f,
+                steps = 7
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    "More Sensitive",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                )
+                Text(
+                    "Less Sensitive",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                )
+            }
+            Text(
+                "Lower values detect depression more easily, higher values require stronger indicators.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+            )
+        }
+    }
+}
+
+@Composable
 private fun FeaturesCard() {
     Card(
         modifier = Modifier
@@ -289,9 +403,9 @@ private fun FeaturesCard() {
             )
             Spacer(Modifier.height(16.dp))
             FeatureItem(Icons.Default.AutoAwesome, "Analyzes Facial Expressions")
-            FeatureItem(Icons.Default.Psychology, "Identifies Key Emotion Indicators")
-            FeatureItem(Icons.Default.StackedLineChart, "Provides a Mood Confidence Score")
-            FeatureItem(Icons.Default.HighQuality, "Ensures Image is Clear for Analysis")
+            FeatureItem(Icons.Default.Psychology, "Uses AI to Detect Depression Signs")
+            FeatureItem(Icons.Default.StackedLineChart, "Provides a Confidence Score")
+            FeatureItem(Icons.Default.Cloud, "Processed Securely on Server")
         }
     }
 }
@@ -371,7 +485,7 @@ private fun EmptyHistoryCard() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                "Use the camera or gallery to start your first mood checkup.",
+                "Use the camera or gallery to start your first depression checkup.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                 textAlign = TextAlign.Center
@@ -385,11 +499,11 @@ private fun InfoDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Info, null) },
-        title = { Text("About Mood Checker", fontWeight = FontWeight.Bold) },
+        title = { Text("About Depression Detection", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
-                    "This feature uses a machine learning model to analyze facial expressions from an image. All processing happens securely on your device—your photos are never uploaded to any server.",
+                    "This feature uses a machine learning model to analyze facial expressions from an image. Your photos are sent securely to our server for processing and are not stored permanently.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
                 )
@@ -428,44 +542,5 @@ private fun copyImageToInternalStorage(context: Context, uri: Uri): Uri? {
     } catch (e: Exception) {
         Log.e("FaceDetectionScreen", "Failed to copy image", e)
         null
-    }
-}
-
-@Preview(name = "Mood Checker Screen Light", showBackground = true)
-@Composable
-private fun FaceDetectionScreenPreviewLight() {
-    MAPUTSTheme(darkTheme = false) {
-        FaceDetectionScreenContent(
-            modifier = Modifier,
-            uiState = FaceDetectionUiState(history = emptyList()),
-            onCameraClick = {},
-            onGalleryClick = {},
-            onClearHistory = {},
-            onDeleteItem = {},
-            onShowInfo = {},
-            onDismissInfo = {}
-        )
-    }
-}
-
-@Preview(name = "Mood Checker with History Light", showBackground = true)
-@Composable
-private fun FaceDetectionScreenPreviewWithHistory() {
-    MAPUTSTheme(darkTheme = false) {
-        FaceDetectionScreenContent(
-            modifier = Modifier,
-            uiState = FaceDetectionUiState(
-                history = listOf(
-                    DetectionHistoryItem("1", Uri.EMPTY, System.currentTimeMillis(), "Happy", 0.95f),
-                    DetectionHistoryItem("2", Uri.EMPTY, System.currentTimeMillis() - 3600000, "Neutral", 0.72f)
-                )
-            ),
-            onCameraClick = {},
-            onGalleryClick = {},
-            onClearHistory = {},
-            onDeleteItem = {},
-            onShowInfo = {},
-            onDismissInfo = {}
-        )
     }
 }
