@@ -5,6 +5,8 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -12,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
@@ -23,9 +24,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -36,8 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
+import com.example.map_kelompok_b_uts.data.model.SleepHistory
 import com.example.map_kelompok_b_uts.data.repo.DetectionRepository
+import com.example.map_kelompok_b_uts.data.repo.SleepRepository
 import com.example.map_kelompok_b_uts.detection.models.DetectionHistoryItem
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.threeten.bp.LocalDate
@@ -50,10 +56,11 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
-data class MoodEntry(
+data class SleepEntry(
     val date: LocalDate,
-    val mood: Int,
-    val note: String = ""
+    val score: Int,
+    val hours: Float,
+    val category: String
 )
 
 data class ActivityMetric(
@@ -76,7 +83,22 @@ fun DashboardScreen(
 ) {
     val context = LocalContext.current
     val repository = remember { DetectionRepository(context) }
+    val sleepRepository = remember { SleepRepository() }
     val latestDetection by repository.historyFlow.map { it.firstOrNull() }.collectAsState(initial = null)
+
+    val sleepHistoryResult by sleepRepository.getSleepHistory().collectAsState(initial = Result.success(emptyList()))
+    val sleepHistory = sleepHistoryResult.getOrNull() ?: emptyList()
+
+    val sleepEntries = remember(sleepHistory) {
+        sleepHistory.map { history ->
+            SleepEntry(
+                date = history.endTime.toLocalDate(),
+                score = history.score,
+                hours = history.durationMinutes / 60f,
+                category = history.category
+            )
+        }
+    }
 
     val mainViewModel: com.example.map_kelompok_b_uts.ui.main.MainViewModel =
         androidx.lifecycle.viewmodel.compose.viewModel()
@@ -86,16 +108,7 @@ fun DashboardScreen(
     val targetCups by mainViewModel.targetCups.collectAsState()
     val currentSteps by mainViewModel.currentSteps.collectAsState()
     val stepsGoal by mainViewModel.stepsGoal.collectAsState()
-    val moodEntries = remember {
-        listOf(
-            MoodEntry(LocalDate.now().minusDays(6), 4, "Great therapy session!"),
-            MoodEntry(LocalDate.now().minusDays(5), 3, "Feeling okay"),
-            MoodEntry(LocalDate.now().minusDays(3), 5, "Amazing day!"),
-            MoodEntry(LocalDate.now().minusDays(2), 2, "Tough day at work"),
-            MoodEntry(LocalDate.now().minusDays(1), 4, "Exercised and felt better"),
-            MoodEntry(LocalDate.now(), 4, "Productive morning")
-        )
-    }
+    val actualSleepScore by mainViewModel.sleepScore.collectAsState()
 
     val totalMl = (currentCups * 130).toInt()
     val targetMl = (targetCups * 130).toInt()
@@ -118,9 +131,9 @@ fun DashboardScreen(
         ActivityMetric(
             icon = Icons.Default.Bedtime,
             title = "Sleep Quality",
-            currentValue = "$sleepScore",
+            currentValue = "$actualSleepScore",
             targetValue = "100",
-            progress = (sleepScore / 100f).coerceIn(0f, 1f),
+            progress = (actualSleepScore / 100f).coerceIn(0f, 1f),
             color = Color(0xFF9575CD),
             navigationRoute = "wellness/sleep"
         ),
@@ -136,9 +149,9 @@ fun DashboardScreen(
     )
     DashboardScreenContent(
         username = username,
-        sleepScore = sleepScore,
+        sleepScore = actualSleepScore,
         hydrationPercentage = hydrationPercentage,
-        moodEntries = moodEntries,
+        sleepEntries = sleepEntries,
         activities = activities,
         latestDetection = latestDetection,
         onNavigateToCamera = onNavigateToCamera,
@@ -151,7 +164,7 @@ private fun DashboardScreenContent(
     username: String,
     sleepScore: Int,
     hydrationPercentage: Int,
-    moodEntries: List<MoodEntry>,
+    sleepEntries: List<SleepEntry>,
     activities: List<ActivityMetric>,
     latestDetection: DetectionHistoryItem?,
     onNavigateToCamera: () -> Unit,
@@ -161,8 +174,8 @@ private fun DashboardScreenContent(
     var currentMonth by remember { mutableStateOf(YearMonth.now()) }
     var currentWeekStart by remember { mutableStateOf(LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))) }
 
-    val selectedMood = selectedDate?.let { date ->
-        moodEntries.find { it.date == date }
+    val selectedSleep = selectedDate?.let { date ->
+        sleepEntries.find { it.date == date }
     }
 
     val greeting by remember {
@@ -177,6 +190,12 @@ private fun DashboardScreenContent(
         }
     }
 
+    var isVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(100)
+        isVisible = true
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -188,58 +207,109 @@ private fun DashboardScreenContent(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            DashboardHeader(username = username)
-            MentalHealthScoreCard(
-                greeting = greeting,
-                sleepScore = sleepScore,
-                hydrationPercentage = hydrationPercentage
-            )
-            CalendarSection(
-                currentMonth = currentMonth,
-                currentWeekStart = currentWeekStart,
-                moodEntries = moodEntries,
-                onDateSelected = { selectedDate = it },
-                onMonthChanged = { newMonth ->
-                    currentMonth = newMonth
-                    val firstDayOfMonth = newMonth.atDay(1)
-                    currentWeekStart = firstDayOfMonth.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-                },
-                onWeekChanged = { newWeekStart ->
-                    currentWeekStart = newWeekStart
-                    val middleOfWeek = newWeekStart.plusDays(3)
-                    currentMonth = YearMonth.of(middleOfWeek.year, middleOfWeek.month)
-                }
-            )
-            DepressionCheckCard(
-                latestDetection = latestDetection,
-                onNavigateToCamera = onNavigateToCamera
-            )
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(animationSpec = tween(500)) + slideInVertically(
+                    initialOffsetY = { -50 },
+                    animationSpec = tween(500, easing = EaseOutCubic)
+                )
+            ) {
+                DashboardHeader(username = username)
+            }
 
-            Text(
-                text = "Activities",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(animationSpec = tween(500, delayMillis = 100)) + slideInVertically(
+                    initialOffsetY = { 50 },
+                    animationSpec = tween(500, delayMillis = 100, easing = EaseOutCubic)
+                )
+            ) {
+                MentalHealthScoreCard(
+                    greeting = greeting,
+                    sleepScore = sleepScore,
+                    hydrationPercentage = hydrationPercentage
+                )
+            }
 
-            activities.forEach { activity ->
-                ActivityCard(
-                    activity = activity,
-                    onClick = {
-                        activity.navigationRoute?.let { route ->
-                            onNavigateToWellness(route)
-                        }
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(animationSpec = tween(500, delayMillis = 200)) + slideInVertically(
+                    initialOffsetY = { 50 },
+                    animationSpec = tween(500, delayMillis = 200, easing = EaseOutCubic)
+                )
+            ) {
+                CalendarSection(
+                    currentMonth = currentMonth,
+                    currentWeekStart = currentWeekStart,
+                    sleepEntries = sleepEntries,
+                    onDateSelected = { selectedDate = it },
+                    onMonthChanged = { newMonth ->
+                        currentMonth = newMonth
+                        val firstDayOfMonth = newMonth.atDay(1)
+                        currentWeekStart = firstDayOfMonth.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                    },
+                    onWeekChanged = { newWeekStart ->
+                        currentWeekStart = newWeekStart
+                        val middleOfWeek = newWeekStart.plusDays(3)
+                        currentMonth = YearMonth.of(middleOfWeek.year, middleOfWeek.month)
                     }
                 )
+            }
+
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(animationSpec = tween(500, delayMillis = 300)) + slideInVertically(
+                    initialOffsetY = { 50 },
+                    animationSpec = tween(500, delayMillis = 300, easing = EaseOutCubic)
+                )
+            ) {
+                DepressionCheckCard(
+                    latestDetection = latestDetection,
+                    onNavigateToCamera = onNavigateToCamera
+                )
+            }
+
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(animationSpec = tween(500, delayMillis = 400)) + slideInVertically(
+                    initialOffsetY = { 50 },
+                    animationSpec = tween(500, delayMillis = 400, easing = EaseOutCubic)
+                )
+            ) {
+                Text(
+                    text = "Activities",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+
+            activities.forEachIndexed { index, activity ->
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(animationSpec = tween(500, delayMillis = 500 + (index * 100))) + slideInHorizontally(
+                        initialOffsetX = { 100 },
+                        animationSpec = tween(500, delayMillis = 500 + (index * 100), easing = EaseOutCubic)
+                    )
+                ) {
+                    ActivityCard(
+                        activity = activity,
+                        onClick = {
+                            activity.navigationRoute?.let { route ->
+                                onNavigateToWellness(route)
+                            }
+                        }
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
 
     if (selectedDate != null) {
-        MoodDialog(
+        SleepDialog(
             date = selectedDate!!,
-            moodEntry = selectedMood,
+            sleepEntry = selectedSleep,
             onDismiss = { selectedDate = null }
         )
     }
@@ -247,6 +317,17 @@ private fun DashboardScreenContent(
 
 @Composable
 private fun DashboardHeader(username: String) {
+    val infiniteTransition = rememberInfiniteTransition(label = "header")
+    val glowAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.3f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2000, easing = EaseInOutCubic),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "glow"
+    )
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -263,24 +344,52 @@ private fun DashboardHeader(username: String) {
             }
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp)
+                    .shadow(8.dp, CircleShape)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                MaterialTheme.colorScheme.primary,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                            )
+                        )
+                    ),
                 contentAlignment = Alignment.Center
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = glowAlpha),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
                 Text(
                     text = displayInitials,
                     color = MaterialTheme.colorScheme.onPrimary,
-                    fontSize = 16.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
-            Text(
-                text = username.ifEmpty { "User" },
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            Column {
+                Text(
+                    text = username.ifEmpty { "User" },
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "Welcome back!",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                )
+            }
         }
     }
 }
@@ -301,57 +410,83 @@ private fun MentalHealthScoreCard(
         launch {
             animatedProgress1.animateTo(
                 targetValue = sleepProgress,
-                animationSpec = tween(1000, easing = EaseOutCubic)
+                animationSpec = tween(1200, easing = EaseOutCubic)
             )
         }
         launch {
             animatedProgress2.animateTo(
                 targetValue = hydrationProgress,
-                animationSpec = tween(1000, easing = EaseOutCubic)
+                animationSpec = tween(1200, delayMillis = 150, easing = EaseOutCubic)
             )
         }
     }
 
+    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+    val pulseScale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = EaseInOutCubic),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "scale"
+    )
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(4.dp, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            .shadow(12.dp, RoundedCornerShape(24.dp)),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
+                        )
+                    )
+                )
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = greeting,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "How are you feeling today?",
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                CircularProgressIndicator(
-                    icon = Icons.Default.Bedtime,
-                    progress = animatedProgress1.value,
-                    label = "$sleepScore",
-                    color = Color(0xFF9575CD)
-                )
-                CircularProgressIndicator(
-                    icon = Icons.Default.WaterDrop,
-                    progress = animatedProgress2.value,
-                    label = "$hydrationPercentage%",
-                    color = Color(0xFF4FC3F7)
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = greeting,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "How are you feeling today?",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Box(modifier = Modifier.scale(pulseScale)) {
+                        CircularProgressIndicator(
+                            icon = Icons.Default.Bedtime,
+                            progress = animatedProgress1.value,
+                            label = "$sleepScore",
+                            color = Color(0xFF9575CD)
+                        )
+                    }
+                    CircularProgressIndicator(
+                        icon = Icons.Default.WaterDrop,
+                        progress = animatedProgress2.value,
+                        label = "$hydrationPercentage%",
+                        color = Color(0xFF4FC3F7)
+                    )
+                }
             }
         }
     }
@@ -366,26 +501,39 @@ private fun CircularProgressIndicator(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(50.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(56.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                color.copy(alpha = 0.15f),
+                                Color.Transparent
+                            )
+                        ),
+                        CircleShape
+                    )
+            )
             CircularProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxSize(),
                 color = color,
-                strokeWidth = 4.dp,
-                trackColor = color.copy(alpha = 0.2f),
+                strokeWidth = 5.dp,
+                trackColor = color.copy(alpha = 0.15f),
             )
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = color,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(26.dp)
             )
         }
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = color
         )
@@ -397,134 +545,316 @@ private fun CircularProgressIndicator(
 private fun CalendarSection(
     currentMonth: YearMonth,
     currentWeekStart: LocalDate,
-    moodEntries: List<MoodEntry>,
+    sleepEntries: List<SleepEntry>,
     onDateSelected: (LocalDate) -> Unit,
     onMonthChanged: (YearMonth) -> Unit,
     onWeekChanged: (LocalDate) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    val infiniteTransition = rememberInfiniteTransition(label = "swipeHint")
+    val swipeHintOffset by infiniteTransition.animateFloat(
+        initialValue = -5f,
+        targetValue = 5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1000, easing = EaseInOutCubic),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "swipeOffset"
+    )
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(8.dp, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            val monthText = "${currentMonth.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${currentMonth.year}"
-            Text(
-                text = monthText,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(
-                    onClick = { onMonthChanged(currentMonth.minusMonths(1)) },
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                        contentDescription = "Previous Month"
-                    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .background(
+                                color = Color(0xFF9575CD).copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(10.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.NightsStay,
+                            contentDescription = null,
+                            tint = Color(0xFF9575CD),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "Sleep Tracker",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Tap date for details",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                        )
+                    }
                 }
-                IconButton(
-                    onClick = { onMonthChanged(currentMonth.plusMonths(1)) },
-                    modifier = Modifier.size(32.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = "Next Month"
+                    Surface(
+                        onClick = { onMonthChanged(currentMonth.minusMonths(1)) },
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = "Previous Month",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    val monthText = "${currentMonth.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())} ${currentMonth.year}"
+                    Text(
+                        text = monthText,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 8.dp)
                     )
+                    Surface(
+                        onClick = { onMonthChanged(currentMonth.plusMonths(1)) },
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Next Month",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                 }
             }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { day ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                    modifier = Modifier
+                        .size(16.dp)
+                        .graphicsLayer { translationX = swipeHintOffset }
+                )
+                Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = day,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center
+                    text = "Swipe to change week",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                    modifier = Modifier
+                        .size(16.dp)
+                        .graphicsLayer { translationX = -swipeHintOffset }
                 )
             }
-        }
-        Box(modifier = Modifier.clipToBounds()) {
-            AnimatedContent(
-                targetState = currentWeekStart,
-                label = "Calendar Week Animation",
-                transitionSpec = {
-                    val slideDirection = if (targetState.isAfter(initialState))
-                        AnimatedContentTransitionScope.SlideDirection.Left
-                    else
-                        AnimatedContentTransitionScope.SlideDirection.Right
-                    slideIntoContainer(slideDirection) togetherWith slideOutOfContainer(slideDirection)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { day ->
+                    Text(
+                        text = day,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Center
+                    )
                 }
-            ) { targetWeek ->
-                CalendarWeekView(
-                    currentWeekStart = targetWeek,
-                    moodEntries = moodEntries,
-                    onDateSelected = onDateSelected,
-                    onWeekChanged = onWeekChanged
-                )
+            }
+            Box(modifier = Modifier.clipToBounds()) {
+                AnimatedContent(
+                    targetState = currentWeekStart,
+                    label = "Calendar Week Animation",
+                    transitionSpec = {
+                        val slideDirection = if (targetState.isAfter(initialState))
+                            AnimatedContentTransitionScope.SlideDirection.Left
+                        else
+                            AnimatedContentTransitionScope.SlideDirection.Right
+                        slideIntoContainer(slideDirection) togetherWith slideOutOfContainer(slideDirection)
+                    }
+                ) { targetWeek ->
+                    CalendarWeekView(
+                        currentWeekStart = targetWeek,
+                        sleepEntries = sleepEntries,
+                        onDateSelected = onDateSelected,
+                        onWeekChanged = onWeekChanged
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                SleepLegendItem(color = Color(0xFF4CAF93), label = "Excellent")
+                SleepLegendItem(color = Color(0xFF81C784), label = "Good")
+                SleepLegendItem(color = Color(0xFFFFD54F), label = "Fair")
+                SleepLegendItem(color = Color(0xFFE57373), label = "Poor")
             }
         }
     }
 }
 
 @Composable
+private fun SleepLegendItem(color: Color, label: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .background(color, CircleShape)
+        )
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+        )
+    }
+}
+
+
+@Composable
 private fun CalendarDateItem(
     date: LocalDate,
     isToday: Boolean,
-    moodEntry: MoodEntry?,
+    sleepEntry: SleepEntry?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.95f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "scale"
+    )
+
+    val moonColor = sleepEntry?.let { getSleepColor(it.score) } ?: Color.Gray.copy(alpha = 0.3f)
+
     Column(
         modifier = modifier
-            .height(90.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
-            .clickable(onClick = onClick)
+            .height(85.dp)
+            .scale(scale)
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (isToday) {
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+                        )
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.surfaceVariant,
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)
+                        )
+                    )
+                }
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceAround
     ) {
         Text(
-            text = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(1),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            color = if (isToday)
-                MaterialTheme.colorScheme.onPrimary
-            else
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-        )
-        Text(
-            text = moodEntry?.let { getMoodEmoji(it.mood) } ?: "·",
-            fontSize = if (moodEntry != null) 20.sp else 16.sp,
-            color = if (moodEntry == null)
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
-            else
-                Color.Unspecified
-        )
-        Text(
             text = date.dayOfMonth.toString(),
-            fontSize = 18.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = if (isToday)
                 MaterialTheme.colorScheme.onPrimary
             else
                 MaterialTheme.colorScheme.onSurface
         )
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .background(
+                    color = moonColor.copy(alpha = 0.2f),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.NightsStay,
+                contentDescription = null,
+                tint = moonColor,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        if (sleepEntry != null) {
+            Text(
+                text = String.format("%.1fh", sleepEntry.hours),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (isToday)
+                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                else
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            )
+        } else {
+            Text(
+                text = "—",
+                fontSize = 10.sp,
+                color = if (isToday)
+                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.4f)
+                else
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+            )
+        }
     }
 }
 
 @Composable
 private fun CalendarWeekView(
     currentWeekStart: LocalDate,
-    moodEntries: List<MoodEntry>,
+    sleepEntries: List<SleepEntry>,
     onDateSelected: (LocalDate) -> Unit,
     onWeekChanged: (LocalDate) -> Unit
 ) {
@@ -554,14 +884,14 @@ private fun CalendarWeekView(
                     }
                 )
             },
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         weekDates.forEach { date ->
-            val moodForDate = moodEntries.find { it.date == date }
+            val sleepForDate = sleepEntries.find { it.date == date }
             CalendarDateItem(
                 date = date,
                 isToday = date == today,
-                moodEntry = moodForDate,
+                sleepEntry = sleepForDate,
                 onClick = { onDateSelected(date) },
                 modifier = Modifier.weight(1f)
             )
@@ -574,151 +904,197 @@ private fun DepressionCheckCard(
     latestDetection: DetectionHistoryItem?,
     onNavigateToCamera: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val cardScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.98f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "cardScale"
+    )
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(4.dp, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            .scale(cardScale)
+            .shadow(10.dp, RoundedCornerShape(24.dp)),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text(
-                "Brief Depression Checkup",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "Get an AI-based mood analysis.",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        )
                     )
+                )
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Psychology,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = "Use your camera to check your facial expression.",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        lineHeight = 16.sp
+                        "Mental Health Check",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                Box(
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "AI-powered mood analysis",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Analyze your facial expression to get insights about your emotional state.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            lineHeight = 18.sp
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(60.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.05f)
+                                    )
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CameraAlt,
+                            contentDescription = "Camera",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+                Button(
+                    onClick = onNavigateToCamera,
                     modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary
+                    )
                 ) {
                     Icon(
-                        imageVector = Icons.Default.CameraAlt,
-                        contentDescription = "Camera",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-            }
-            Button(
-                onClick = onNavigateToCamera,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text("Start Checkup", fontSize = 16.sp)
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Assessment,
-                        contentDescription = "Result",
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Analysis Result", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("Start Analysis", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
-
                 if (latestDetection != null) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        shadowElevation = 2.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            AsyncImage(
-                                model = latestDetection.imageUri,
-                                contentDescription = "Latest detection",
-                                modifier = Modifier
-                                    .size(80.dp)
-                                    .clip(RoundedCornerShape(12.dp)),
-                                contentScale = ContentScale.Crop
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Assessment,
+                                contentDescription = "Result",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
                             )
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Latest Result", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        }
+
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = latestDetection.result,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                AsyncImage(
+                                    model = latestDetection.imageUri,
+                                    contentDescription = "Latest detection",
+                                    modifier = Modifier
+                                        .size(70.dp)
+                                        .clip(RoundedCornerShape(12.dp)),
+                                    contentScale = ContentScale.Crop
                                 )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Column {
-                                        Text(
-                                            text = "Confidence",
-                                            fontSize = 12.sp,
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                        )
-                                        Text(
-                                            text = "${(latestDetection.confidence * 100).toInt()}%",
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            text = "Date",
-                                            fontSize = 12.sp,
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                        )
-                                        Text(
-                                            text = formatTimestamp(latestDetection.timestamp),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium
-                                        )
+                                    Text(
+                                        text = latestDetection.result,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column {
+                                            Text(
+                                                text = "Confidence",
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                            )
+                                            Text(
+                                                text = "${(latestDetection.confidence * 100).toInt()}%",
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            Text(
+                                                text = "Date",
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                            )
+                                            Text(
+                                                text = formatTimestamp(latestDetection.timestamp),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                } else {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    ) {
-                        Text(
-                            text = "Your mood analysis will appear here. The AI will analyze your facial expressions to provide insights about your emotional state.",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(16.dp),
-                            lineHeight = 16.sp
-                        )
                     }
                 }
             }
@@ -731,92 +1107,197 @@ private fun ActivityCard(
     activity: ActivityMetric,
     onClick: () -> Unit = {}
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "scale"
+    )
+
+    val animatedProgress = remember { Animatable(0f) }
+    LaunchedEffect(activity.progress) {
+        animatedProgress.animateTo(
+            targetValue = activity.progress,
+            animationSpec = tween(1200, easing = EaseOutCubic)
+        )
+    }
+
+    val progressPercent = (activity.progress * 100).toInt().coerceIn(0, 100)
+    val statusText = when {
+        progressPercent >= 100 -> "Completed!"
+        progressPercent >= 75 -> "Almost there"
+        progressPercent >= 50 -> "Good progress"
+        progressPercent >= 25 -> "Keep going"
+        else -> "Just started"
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(2.dp, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            .scale(scale)
+            .shadow(8.dp, RoundedCornerShape(20.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.98f)
+                        )
+                    )
+                )
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .align(Alignment.TopEnd)
+                    .size(120.dp)
+                    .graphicsLayer { 
+                        translationX = 40f
+                        translationY = -40f
+                    }
                     .background(
-                        color = activity.color.copy(alpha = 0.2f),
-                        shape = RoundedCornerShape(12.dp)
-                    ),
-                contentAlignment = Alignment.Center
+                        Brush.radialGradient(
+                            colors = listOf(
+                                activity.color.copy(alpha = 0.08f),
+                                Color.Transparent
+                            )
+                        ),
+                        CircleShape
+                    )
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = activity.icon,
-                    contentDescription = activity.title,
-                    tint = activity.color,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(16.dp))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = activity.title,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = "Details",
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Text(
-                        text = activity.currentValue,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = activity.color
-                    )
-                    Text(
-                        text = activity.targetValue,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    )
-                }
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(activity.color.copy(alpha = 0.2f))
+                    modifier = Modifier.size(64.dp),
+                    contentAlignment = Alignment.Center
                 ) {
+                    CircularProgressIndicator(
+                        progress = { animatedProgress.value },
+                        modifier = Modifier.size(64.dp),
+                        color = activity.color,
+                        strokeWidth = 5.dp,
+                        trackColor = activity.color.copy(alpha = 0.12f)
+                    )
                     Box(
                         modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(activity.progress)
+                            .size(48.dp)
                             .background(
-                                brush = Brush.horizontalGradient(
+                                Brush.radialGradient(
                                     colors = listOf(
-                                        activity.color.copy(alpha = 0.8f),
-                                        activity.color
+                                        activity.color.copy(alpha = 0.15f),
+                                        activity.color.copy(alpha = 0.05f)
                                     )
                                 ),
-                                shape = RoundedCornerShape(4.dp)
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = activity.icon,
+                            contentDescription = activity.title,
+                            tint = activity.color,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = activity.title,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = activity.color.copy(alpha = 0.12f)
+                        ) {
+                            Text(
+                                text = statusText,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = activity.color,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = activity.currentValue,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = activity.color
+                        )
+                        Text(
+                            text = "/ ${activity.targetValue}",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                            modifier = Modifier.padding(bottom = 3.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(activity.color.copy(alpha = 0.1f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(animatedProgress.value)
+                                .background(
+                                    brush = Brush.horizontalGradient(
+                                        colors = listOf(
+                                            activity.color.copy(alpha = 0.6f),
+                                            activity.color
+                                        )
+                                    ),
+                                    shape = RoundedCornerShape(3.dp)
+                                )
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                            shape = RoundedCornerShape(10.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = "View Details",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -824,10 +1305,11 @@ private fun ActivityCard(
     }
 }
 
+
 @Composable
-private fun MoodDialog(
+private fun SleepDialog(
     date: LocalDate,
-    moodEntry: MoodEntry?,
+    sleepEntry: SleepEntry?,
     onDismiss: () -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
@@ -835,7 +1317,8 @@ private fun MoodDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),
@@ -844,89 +1327,153 @@ private fun MoodDialog(
             ) {
                 Text(
                     text = "${date.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${date.dayOfMonth}, ${date.year}",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                if (moodEntry != null) {
-                    Text(text = getMoodEmoji(moodEntry.mood), fontSize = 64.sp)
+                if (sleepEntry != null) {
+                    val sleepColor = getSleepColor(sleepEntry.score)
+                    Box(
+                        modifier = Modifier
+                            .size(100.dp)
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        sleepColor.copy(alpha = 0.2f),
+                                        Color.Transparent
+                                    )
+                                ),
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(80.dp)
+                                .background(
+                                    color = sleepColor.copy(alpha = 0.15f),
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "${sleepEntry.score}",
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = sleepColor
+                                )
+                                Text(
+                                    text = "Score",
+                                    fontSize = 11.sp,
+                                    color = sleepColor.copy(alpha = 0.8f)
+                                )
+                            }
+                        }
+                    }
                     Text(
-                        text = getMoodText(moodEntry.mood),
-                        fontSize = 18.sp,
+                        text = sleepEntry.category,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = getMoodColor(moodEntry.mood)
+                        color = sleepColor
                     )
-                    if (moodEntry.note.isNotEmpty()) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-                        )
-                        Text(
-                            text = moodEntry.note,
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                            textAlign = TextAlign.Center
-                        )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Default.Schedule,
+                                contentDescription = null,
+                                tint = Color(0xFF9575CD),
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = String.format("%.1f hours", sleepEntry.hours),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = "Duration",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Default.NightsStay,
+                                contentDescription = null,
+                                tint = sleepColor,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "${sleepEntry.score}/100",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = "Quality",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                            )
+                        }
                     }
                 } else {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.EventNote,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                        modifier = Modifier.size(64.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(80.dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.NightsStay,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                            modifier = Modifier.size(40.dp)
+                        )
+                    }
                     Text(
-                        text = "No mood recorded",
+                        text = "No sleep data recorded",
                         fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
                     Text(
-                        text = "Track your daily mood to see patterns over time",
-                        fontSize = 12.sp,
+                        text = "Start a sleep session to track your rest",
+                        fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
                         textAlign = TextAlign.Center
                     )
                 }
                 Button(
                     onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Close")
+                    Text("Close", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
     }
 }
 
-private fun getMoodEmoji(mood: Int): String {
-    return when (mood) {
-        1 -> "😢"
-        2 -> "😔"
-        3 -> "😐"
-        4 -> "😊"
-        5 -> "😄"
-        else -> "😐"
-    }
-}
-
-private fun getMoodText(mood: Int): String {
-    return when (mood) {
-        1 -> "Very Sad"
-        2 -> "Sad"
-        3 -> "Neutral"
-        4 -> "Happy"
-        5 -> "Very Happy"
-        else -> "Neutral"
-    }
-}
-
-private fun getMoodColor(mood: Int): Color {
-    return when (mood) {
-        1 -> Color(0xFFE57373)
-        2 -> Color(0xFFFFB74D)
-        3 -> Color(0xFFFFD54F)
-        4 -> Color(0xFF81C784)
-        5 -> Color(0xFF4CAF93)
-        else -> Color.Gray
+private fun getSleepColor(score: Int): Color {
+    return when {
+        score >= 85 -> Color(0xFF4CAF93)
+        score >= 70 -> Color(0xFF81C784)
+        score >= 50 -> Color(0xFFFFD54F)
+        score >= 30 -> Color(0xFFFFB74D)
+        else -> Color(0xFFE57373)
     }
 }
 
