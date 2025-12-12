@@ -79,7 +79,8 @@ fun DashboardScreen(
     sleepScore: Int,
     hydrationPercentage: Int,
     onNavigateToCamera: () -> Unit = {},
-    onNavigateToWellness: (String) -> Unit = {}
+    onNavigateToWellness: (String) -> Unit = {},
+    onNavigateToProfile: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val repository = remember { DetectionRepository(context) }
@@ -155,7 +156,8 @@ fun DashboardScreen(
         activities = activities,
         latestDetection = latestDetection,
         onNavigateToCamera = onNavigateToCamera,
-        onNavigateToWellness = onNavigateToWellness
+        onNavigateToWellness = onNavigateToWellness,
+        onNavigateToProfile = onNavigateToProfile
     )
 }
 
@@ -168,7 +170,8 @@ private fun DashboardScreenContent(
     activities: List<ActivityMetric>,
     latestDetection: DetectionHistoryItem?,
     onNavigateToCamera: () -> Unit,
-    onNavigateToWellness: (String) -> Unit
+    onNavigateToWellness: (String) -> Unit,
+    onNavigateToProfile: () -> Unit
 ) {
     var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
     var currentMonth by remember { mutableStateOf(YearMonth.now()) }
@@ -214,7 +217,10 @@ private fun DashboardScreenContent(
                     animationSpec = tween(500, easing = EaseOutCubic)
                 )
             ) {
-                DashboardHeader(username = username)
+                DashboardHeader(
+                    username = username,
+                    onProfileClick = onNavigateToProfile
+                )
             }
 
             AnimatedVisibility(
@@ -316,7 +322,10 @@ private fun DashboardScreenContent(
 }
 
 @Composable
-private fun DashboardHeader(username: String) {
+private fun DashboardHeader(
+    username: String,
+    onProfileClick: () -> Unit = {}
+) {
     val infiniteTransition = rememberInfiniteTransition(label = "header")
     val glowAlpha by infiniteTransition.animateFloat(
         initialValue = 0.3f,
@@ -334,6 +343,10 @@ private fun DashboardHeader(username: String) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { onProfileClick() }
+                .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
