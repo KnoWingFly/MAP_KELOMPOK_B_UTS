@@ -190,4 +190,47 @@ class HydrationRepository {
             sessions.sumOf { it.cupsAdded.toDouble() }
         }.toFloat()
     }
+
+    suspend fun getHydrationReminderPreferences(): HydrationReminderPreferences {
+        val prefsDoc = getUserDocument()
+            .collection("settings")
+            .document("hydrationReminders")
+
+        return try {
+            val snapshot = prefsDoc.get().await()
+            if (snapshot.exists()) {
+                HydrationReminderPreferences(
+                    isEnabled = snapshot.getBoolean("isEnabled") ?: true,
+                    intervalMinutes = snapshot.getLong("intervalMinutes")?.toInt() ?: 60,
+                    startHour = snapshot.getLong("startHour")?.toInt() ?: 8,
+                    endHour = snapshot.getLong("endHour")?.toInt() ?: 22,
+                    pauseWhenGoalReached = snapshot.getBoolean("pauseWhenGoalReached") ?: true,
+                    continueAfterGoal = snapshot.getBoolean("continueAfterGoal") ?: false
+                )
+            } else {
+                HydrationReminderPreferences()
+            }
+        } catch (e: Exception) {
+            HydrationReminderPreferences()
+        }
+    }
+
+    suspend fun saveHydrationReminderPreferences(preferences: HydrationReminderPreferences) {
+        val prefsDoc = getUserDocument()
+            .collection("settings")
+            .document("hydrationReminders")
+
+        try {
+            prefsDoc.set(mapOf(
+                "isEnabled" to preferences.isEnabled,
+                "intervalMinutes" to preferences.intervalMinutes,
+                "startHour" to preferences.startHour,
+                "endHour" to preferences.endHour,
+                "pauseWhenGoalReached" to preferences.pauseWhenGoalReached,
+                "continueAfterGoal" to preferences.continueAfterGoal
+            )).await()
+        } catch (e: Exception) {
+            throw e
+        }
+    }
 }

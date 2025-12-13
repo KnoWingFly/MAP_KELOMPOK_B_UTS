@@ -48,6 +48,10 @@ fun HydrationDetailScreen(
     val hydrationData by viewModel.hydrationData.collectAsState()
     val hourlyData by viewModel.hourlyData.collectAsState()
     val isAnimating by viewModel.isAnimating.collectAsState()
+    val reminderPreferences by viewModel.reminderPreferences.collectAsState()
+    val nextReminderTime by viewModel.nextReminderTime.collectAsState()
+
+    var showSettingsDialog by remember { mutableStateOf(false) }
 
     val hydrationBlue = Color(0xFF4FC3F7)
     val lightBlue = Color(0xFF81D4FA)
@@ -65,6 +69,16 @@ fun HydrationDetailScreen(
     LaunchedEffect(Unit) {
         delay(100)
         isVisible = true
+    }
+
+    if (showSettingsDialog) {
+        HydrationReminderSettingsDialog(
+            currentPreferences = reminderPreferences,
+            onDismiss = { showSettingsDialog = false },
+            onSave = { newPrefs ->
+                viewModel.updateReminderPreferences(newPrefs)
+            }
+        )
     }
 
     val animatedSplash by animateFloatAsState(
@@ -127,7 +141,13 @@ fun HydrationDetailScreen(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 22.sp
                             )
-                            Spacer(modifier = Modifier.width(48.dp))
+                            IconButton(onClick = { showSettingsDialog = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = "Settings",
+                                    tint = contentColorOnWave
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -167,6 +187,7 @@ fun HydrationDetailScreen(
                     TodayProgressCard(
                         currentCups = currentCups,
                         targetCups = 8f,
+                        nextReminderTime = nextReminderTime,
                         primaryColor = hydrationBlue
                     )
                 }
@@ -566,6 +587,7 @@ private fun CupButton(
 private fun TodayProgressCard(
     currentCups: Float,
     targetCups: Float,
+    nextReminderTime: String,
     primaryColor: Color
 ) {
     val progress = (currentCups / targetCups).coerceIn(0f, 1f)
@@ -674,7 +696,7 @@ private fun TodayProgressCard(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "2h",
+                                text = nextReminderTime,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF9575CD)
