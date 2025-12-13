@@ -1,10 +1,13 @@
 package com.example.map_kelompok_b_uts.ui.wellness
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -13,7 +16,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -21,13 +26,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.map_kelompok_b_uts.data.model.WellnessGoal
 import com.example.map_kelompok_b_uts.data.model.WellnessIconType
-import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
 
-/*================================== Wellness Screen ================================== */
-
-/**
- * Main screen that displays a list of wellness goal cards.
- */
 @Composable
 fun WellnessScreen(
     onGoalClick: (WellnessGoal) -> Unit = {},
@@ -36,6 +36,12 @@ fun WellnessScreen(
     val wellnessGoals by viewModel.wellnessGoals.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
+    var isVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(100)
+        isVisible = true
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -43,57 +49,273 @@ fun WellnessScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            WellnessHeader()
-
-            Spacer(modifier = Modifier.height(24.dp))
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(animationSpec = tween(500)) + slideInVertically(
+                    initialOffsetY = { -50 },
+                    animationSpec = tween(500, easing = EaseOutCubic)
+                )
+            ) {
+                WellnessHeader()
+            }
 
             if (isLoading) {
                 LoadingContent()
             } else {
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(animationSpec = tween(500, delayMillis = 100)) + slideInVertically(
+                        initialOffsetY = { 50 },
+                        animationSpec = tween(500, delayMillis = 100, easing = EaseOutCubic)
+                    )
+                ) {
+                    WellnessSummaryCard(goals = wellnessGoals)
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(animationSpec = tween(500, delayMillis = 200)) + slideInVertically(
+                        initialOffsetY = { 50 },
+                        animationSpec = tween(500, delayMillis = 200, easing = EaseOutCubic)
+                    )
+                ) {
+                    Text(
+                        text = "Your Goals",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+
                 WellnessGoalsList(
                     goals = wellnessGoals,
-                    onGoalClick = onGoalClick
+                    onGoalClick = onGoalClick,
+                    isVisible = isVisible
                 )
             }
         }
     }
 }
 
-/*================================== Screen Components ================================== */
-
-/**
- * Header section with the page title and subtitle.
- */
 @Composable
 private fun WellnessHeader() {
-    Column(
+    val infiniteTransition = rememberInfiniteTransition(label = "header")
+    val glowAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.3f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2000, easing = EaseInOutCubic),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "glow"
+    )
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .shadow(8.dp, CircleShape)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF9575CD),
+                            Color(0xFF9575CD).copy(alpha = 0.7f)
+                        )
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFF9575CD).copy(alpha = glowAlpha),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+            Icon(
+                imageVector = Icons.Default.SelfImprovement,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+
+        Column {
+            Text(
+                text = "Personalized Wellness",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = "Track your daily wellness journey",
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun WellnessSummaryCard(goals: List<WellnessGoal>) {
+    val completedGoals = goals.count { it.currentValue >= it.targetValue }
+    val totalGoals = goals.size
+    val overallProgress = if (goals.isNotEmpty()) {
+        goals.sumOf { (it.currentValue / it.targetValue).toDouble().coerceIn(0.0, 1.0) } / goals.size
+    } else 0.0
+
+    val animatedProgress = remember { Animatable(0f) }
+    LaunchedEffect(overallProgress) {
+        animatedProgress.animateTo(
+            targetValue = overallProgress.toFloat(),
+            animationSpec = tween(1200, easing = EaseOutCubic)
+        )
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+    val pulseScale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = EaseInOutCubic),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "scale"
+    )
+
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 24.dp)
+            .shadow(12.dp, RoundedCornerShape(24.dp)),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
-        Text(
-            text = "Personalized Wellness Goals",
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            lineHeight = 34.sp
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
+                        )
+                    )
+                )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Wellness Overview",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "$completedGoals of $totalGoals goals completed",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LinearProgressIndicator(
+                            progress = { animatedProgress.value },
+                            modifier = Modifier
+                                .width(120.dp)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = Color(0xFF4CAF93),
+                            trackColor = Color(0xFF4CAF93).copy(alpha = 0.2f),
+                        )
+                        Text(
+                            text = "${(animatedProgress.value * 100).toInt()}%",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF4CAF93)
+                        )
+                    }
+                }
+                Box(modifier = Modifier.scale(pulseScale)) {
+                    SummaryProgressIndicator(
+                        progress = animatedProgress.value,
+                        color = Color(0xFF9575CD)
+                    )
+                }
+            }
+        }
+    }
+}
 
-        Spacer(modifier = Modifier.height(8.dp))
-
+@Composable
+private fun SummaryProgressIndicator(
+    progress: Float,
+    color: Color
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(64.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                color.copy(alpha = 0.15f),
+                                Color.Transparent
+                            )
+                        ),
+                        CircleShape
+                    )
+            )
+            CircularProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxSize(),
+                color = color,
+                strokeWidth = 6.dp,
+                trackColor = color.copy(alpha = 0.15f),
+            )
+            Icon(
+                imageVector = Icons.Default.FitnessCenter,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(28.dp)
+            )
+        }
         Text(
-            text = "Track your daily wellness journey",
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+            text = "Progress",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = color
         )
     }
 }
 
-/**
- * A simple loading indicator shown while data is being fetched.
- */
 @Composable
 private fun LoadingContent() {
     Box(
@@ -105,8 +327,9 @@ private fun LoadingContent() {
             verticalArrangement = Arrangement.Center
         ) {
             CircularProgressIndicator(
-                color = MaterialTheme.colorScheme.primary,
-                strokeWidth = 3.dp
+                color = Color(0xFF9575CD),
+                strokeWidth = 4.dp,
+                modifier = Modifier.size(48.dp)
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
@@ -118,48 +341,49 @@ private fun LoadingContent() {
     }
 }
 
-/**
- * Renders the scrollable list of wellness goal cards.
- */
 @Composable
 private fun WellnessGoalsList(
     goals: List<WellnessGoal>,
-    onGoalClick: (WellnessGoal) -> Unit
+    onGoalClick: (WellnessGoal) -> Unit,
+    isVisible: Boolean
 ) {
-    // Use LazyColumn for efficient scrolling of lists
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        contentPadding = PaddingValues(bottom = 24.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        items(
-            items = goals,
-            // Providing a unique key helps Compose optimize recompositions
-            key = { it.id }
-        ) { goal ->
-            WellnessGoalCard(
-                goal = goal,
-                onClick = { onGoalClick(goal) }
-            )
+        goals.forEachIndexed { index, goal ->
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(animationSpec = tween(500, delayMillis = 300 + (index * 100))) + slideInHorizontally(
+                    initialOffsetX = { 100 },
+                    animationSpec = tween(500, delayMillis = 300 + (index * 100), easing = EaseOutCubic)
+                )
+            ) {
+                WellnessGoalCard(
+                    goal = goal,
+                    onClick = { onGoalClick(goal) }
+                )
+            }
         }
     }
 }
 
-/**
- * A single card representing a wellness goal.
- */
 @Composable
 private fun WellnessGoalCard(
     goal: WellnessGoal,
     onClick: () -> Unit
 ) {
+    val interactionColor = getGoalColor(goal.iconType)
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 4.dp,
+                elevation = 8.dp,
                 shape = RoundedCornerShape(20.dp),
-                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                spotColor = interactionColor.copy(alpha = 0.15f)
             )
             .clickable { onClick() },
         shape = RoundedCornerShape(20.dp),
@@ -177,7 +401,6 @@ private fun WellnessGoalCard(
 
             Spacer(modifier = Modifier.width(20.dp))
 
-            // Main content of the card
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = goal.title,
@@ -195,19 +418,17 @@ private fun WellnessGoalCard(
                     lineHeight = 18.sp
                 )
 
-                // Only show progress bar if there's progress
                 if (goal.currentValue > 0) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LinearProgressIndicator(
-                            // Ensure progress value is always between 0.0 and 1.0
                             progress = { (goal.currentValue / goal.targetValue).coerceIn(0f, 1f) },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(3.dp)),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                            color = interactionColor,
+                            trackColor = interactionColor.copy(alpha = 0.2f),
                         )
 
                         Spacer(modifier = Modifier.width(12.dp))
@@ -216,13 +437,12 @@ private fun WellnessGoalCard(
                             text = "${goal.currentValue.toInt()}/${goal.targetValue.toInt()}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = interactionColor
                         )
                     }
                 }
             }
 
-            // Navigation arrow
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = "Navigate to ${goal.title}",
@@ -233,57 +453,42 @@ private fun WellnessGoalCard(
     }
 }
 
-/**
- * Displays an icon with a background color specific to the goal type.
- */
 @Composable
 private fun WellnessIconContainer(iconType: WellnessIconType) {
-    // `when` expression to get the correct icon and color based on type
-    val (icon, backgroundColor) = when (iconType) {
-        WellnessIconType.SLEEP -> Pair(
-            Icons.Default.Bedtime,
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-        )
-        WellnessIconType.HYDRATION -> Pair(
-            Icons.Default.WaterDrop,
-            Color(0xFF4FC3F7).copy(alpha = 0.15f)
-        )
-        WellnessIconType.ENERGY -> Pair(
-            Icons.Default.Speed,
-            Color(0xFFFFB74D).copy(alpha = 0.15f)
-        )
+    val (icon, color) = when (iconType) {
+        WellnessIconType.SLEEP -> Pair(Icons.Default.Bedtime, Color(0xFF9575CD))
+        WellnessIconType.HYDRATION -> Pair(Icons.Default.WaterDrop, Color(0xFF4FC3F7))
+        WellnessIconType.ENERGY -> Pair(Icons.Default.Speed, Color(0xFFFFB74D))
     }
 
     Box(
         modifier = Modifier
             .size(60.dp)
+            .shadow(4.dp, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
-            .background(backgroundColor),
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        color.copy(alpha = 0.2f),
+                        color.copy(alpha = 0.1f)
+                    )
+                )
+            ),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = iconType.name,
-            // Use different tints to match the background
-            tint = when (iconType) {
-                WellnessIconType.SLEEP -> MaterialTheme.colorScheme.primary
-                WellnessIconType.HYDRATION -> Color(0xFF4FC3F7)
-                WellnessIconType.ENERGY -> Color(0xFFFFB74D)
-            },
+            tint = color,
             modifier = Modifier.size(28.dp)
         )
     }
 }
 
-/*================================== More Explanation ================================== */
-/*
- * 1. @Composable: Marks a function as a Jetpack Compose UI component that can be used in a UI hierarchy.
- *
- * 2. collectAsState: Collects values from a Flow (like StateFlow) and represents the latest value as Compose State.
- *
- * 3. viewModel(): A composable function that retrieves a ViewModel instance scoped to a navigation graph or screen.
- *
- * 4. LazyColumn: A vertically scrolling list that only composes and lays out the items currently visible. The Compose equivalent of RecyclerView.
- *
- * 5. coerceIn(min, max): A standard Kotlin function that ensures a value falls within a specified range.
- */
+private fun getGoalColor(iconType: WellnessIconType): Color {
+    return when (iconType) {
+        WellnessIconType.SLEEP -> Color(0xFF9575CD)
+        WellnessIconType.HYDRATION -> Color(0xFF4FC3F7)
+        WellnessIconType.ENERGY -> Color(0xFFFFB74D)
+    }
+}
