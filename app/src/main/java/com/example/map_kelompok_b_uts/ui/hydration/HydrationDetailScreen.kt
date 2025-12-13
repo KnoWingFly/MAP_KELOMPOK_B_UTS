@@ -1,10 +1,11 @@
 package com.example.map_kelompok_b_uts.ui.hydration
 
 import android.annotation.SuppressLint
-import android.graphics.PointF
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,28 +14,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Adjust
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.map_kelompok_b_uts.data.model.HourlyIntake
-import com.example.map_kelompok_b_uts.data.model.WeeklyChallenge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import kotlin.math.exp
 import kotlin.math.sin
 
 @SuppressLint("DefaultLocale")
@@ -45,15 +46,35 @@ fun HydrationDetailScreen(
     viewModel: HydrationViewModel = viewModel()
 ) {
     val hydrationData by viewModel.hydrationData.collectAsState()
-    val weeklyChallenges by viewModel.weeklyChallenges.collectAsState()
-    val weeklyProgress by viewModel.weeklyProgress.collectAsState()
     val hourlyData by viewModel.hourlyData.collectAsState()
     val isAnimating by viewModel.isAnimating.collectAsState()
 
-    val turquoiseColor = Color(0xFF6DD5B0)
-    val lightTurquoise = Color(0xFF90E5C9)
+    val hydrationBlue = Color(0xFF4FC3F7)
+    val lightBlue = Color(0xFF81D4FA)
+    val accentBlue = Color(0xFF29B6F6)
 
-    val contentColorOnWave = if (isSystemInDarkTheme()) Color.White else Color(0xFF002019)
+    val contentColorOnWave = if (isSystemInDarkTheme()) Color.White else Color(0xFF01579B)
+
+    var isVisible by remember { mutableStateOf(false) }
+    var splashIntensity by remember { mutableFloatStateOf(0f) }
+    val scope = rememberCoroutineScope()
+
+    val currentHour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+    val currentCups = (hydrationData.percentage / 100f * 8f)
+
+    LaunchedEffect(Unit) {
+        delay(100)
+        isVisible = true
+    }
+
+    val animatedSplash by animateFloatAsState(
+        targetValue = splashIntensity,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "splash"
+    )
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -64,91 +85,68 @@ fun HydrationDetailScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
         ) {
-            LiquidWaveBackground(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(450.dp),
-                primaryColor = turquoiseColor,
-                secondaryColor = lightTurquoise,
-                percentage = hydrationData.percentage
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(animationSpec = tween(500)) + slideInVertically(
+                    initialOffsetY = { -100 },
+                    animationSpec = tween(500, easing = EaseOutCubic)
+                )
             ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                InteractiveLiquidWaveBackground(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(420.dp),
+                    primaryColor = hydrationBlue,
+                    secondaryColor = lightBlue,
+                    percentage = hydrationData.percentage,
+                    splashIntensity = animatedSplash
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        IconButton(onClick = onBackClick) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = contentColorOnWave
-                            )
-                        }
-                        Text(
-                            text = "Hydration Level Check",
-                            modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                            color = contentColorOnWave,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 20.sp
-                        )
-                        Spacer(modifier = Modifier.width(48.dp))
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(Color.White.copy(alpha = 0.2f))
-                            .padding(vertical = 24.dp, horizontal = 16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            IconButton(onClick = onBackClick) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = contentColorOnWave
+                                )
+                            }
                             Text(
-                                text = "Today",
-                                fontSize = 16.sp,
-                                color = contentColorOnWave.copy(alpha = 0.9f),
-                                fontWeight = FontWeight.Medium
+                                text = "Hydration Tracker",
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.Center,
+                                color = contentColorOnWave,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 22.sp
                             )
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            AnimatedPercentage(
-                                percentage = hydrationData.percentage,
-                                isAnimating = isAnimating,
-                                textColor = contentColorOnWave
-                            )
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            Text(
-                                text = "${String.format("%.1f", hydrationData.cupsLeft)} Cups left",
-                                fontSize = 14.sp,
-                                color = contentColorOnWave.copy(alpha = 0.8f)
-                            )
-
-                            Spacer(modifier = Modifier.height(32.dp))
-
-                            CupSelector(
-                                onCupSelected = { cups ->
-                                    viewModel.addWater(cups)
-                                },
-                                turquoiseColor = turquoiseColor,
-                                textColor = contentColorOnWave
-                            )
+                            Spacer(modifier = Modifier.width(48.dp))
                         }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        WaveContentCard(
+                            percentage = hydrationData.percentage,
+                            cupsLeft = hydrationData.cupsLeft,
+                            isAnimating = isAnimating,
+                            contentColor = contentColorOnWave,
+                            accentColor = accentBlue,
+                            onCupSelected = { cups ->
+                                scope.launch {
+                                    splashIntensity = cups * 40f
+                                    viewModel.addWater(cups)
+                                    delay(300)
+                                    splashIntensity = 0f
+                                }
+                            }
+                        )
                     }
                 }
             }
@@ -156,71 +154,134 @@ fun HydrationDetailScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                WeeklyChallengeCard(
-                    challenges = weeklyChallenges,
-                    weeklyProgress = weeklyProgress,
-                    primaryColor = turquoiseColor
-                )
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(animationSpec = tween(500, delayMillis = 100)) + slideInVertically(
+                        initialOffsetY = { 50 },
+                        animationSpec = tween(500, delayMillis = 100, easing = EaseOutCubic)
+                    )
+                ) {
+                    TodayProgressCard(
+                        currentCups = currentCups,
+                        targetCups = 8f,
+                        primaryColor = hydrationBlue
+                    )
+                }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(animationSpec = tween(500, delayMillis = 200)) + slideInVertically(
+                        initialOffsetY = { 50 },
+                        animationSpec = tween(500, delayMillis = 200, easing = EaseOutCubic)
+                    )
+                ) {
+                    HourlyBreakdownCard(
+                        hourlyData = hourlyData,
+                        currentHour = currentHour,
+                        primaryColor = hydrationBlue
+                    )
+                }
 
-                HydrationChart(
-                    hourlyData = hourlyData,
-                    turquoiseColor = turquoiseColor
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(8.dp))
             }
         }
     }
 }
 
 @Composable
-fun LiquidWaveBackground(
+fun InteractiveLiquidWaveBackground(
     modifier: Modifier = Modifier,
     primaryColor: Color,
     secondaryColor: Color,
     percentage: Int,
+    splashIntensity: Float = 0f,
     content: @Composable BoxScope.() -> Unit
 ) {
+    var touchPoint by remember { mutableStateOf<Offset?>(null) }
+    var touchAmplitude by remember { mutableFloatStateOf(0f) }
+    val scope = rememberCoroutineScope()
+
+    val animatedTouchAmplitude by animateFloatAsState(
+        targetValue = touchAmplitude,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "touch_amplitude"
+    )
+
     val infiniteTransition = rememberInfiniteTransition(label = "wave_transition")
 
     val phaseShift1 by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 2f * Math.PI.toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5000, easing = LinearEasing),
+            animation = tween(durationMillis = 4000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ), label = "phase_shift_1"
     )
+
     val phaseShift2 by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 2f * Math.PI.toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 7000, easing = LinearEasing),
+            animation = tween(durationMillis = 6000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ), label = "phase_shift_2"
     )
+
+    val phaseShift3 by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 2f * Math.PI.toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ), label = "phase_shift_3"
+    )
+
     val animatedPercentage by animateFloatAsState(
         targetValue = percentage / 100f,
         animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
         label = "animated_percentage"
     )
 
-    Box(modifier = modifier) {
+    Box(
+        modifier = modifier.pointerInput(Unit) {
+            detectTapGestures(
+                onPress = { offset ->
+                    touchPoint = offset
+                    touchAmplitude = 35f
+                    tryAwaitRelease()
+                    scope.launch {
+                        delay(100)
+                        touchAmplitude = 0f
+                        delay(500)
+                        touchPoint = null
+                    }
+                }
+            )
+        }
+    ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             val width = size.width
             val height = size.height
             val waveYPosition = height * (1f - animatedPercentage)
-            val amplitude = 20f
-            val frequency = 0.012f
+            val baseAmplitude = 15f + splashIntensity
+            val frequency = 0.015f
 
             val path1 = Path().apply {
                 moveTo(0f, waveYPosition)
                 for (x in 0..width.toInt()) {
-                    val y = waveYPosition + amplitude * sin(x * frequency + phaseShift1)
+                    var localAmplitude = baseAmplitude
+                    touchPoint?.let { tp ->
+                        val distance = kotlin.math.abs(x - tp.x)
+                        val influence = exp(-distance / 80f) * animatedTouchAmplitude
+                        localAmplitude += influence
+                    }
+                    val y = waveYPosition + localAmplitude * sin(x * frequency + phaseShift1)
                     lineTo(x.toFloat(), y)
                 }
                 lineTo(width, height)
@@ -230,14 +291,25 @@ fun LiquidWaveBackground(
             drawPath(
                 path = path1,
                 brush = Brush.verticalGradient(
-                    colors = listOf(secondaryColor.copy(alpha = 0.5f), primaryColor.copy(alpha = 0.6f)),
-                    endY = waveYPosition
+                    colors = listOf(
+                        secondaryColor.copy(alpha = 0.4f),
+                        primaryColor.copy(alpha = 0.5f)
+                    ),
+                    startY = waveYPosition,
+                    endY = height
                 )
             )
+
             val path2 = Path().apply {
                 moveTo(0f, waveYPosition)
                 for (x in 0..width.toInt()) {
-                    val y = waveYPosition + (amplitude * 1.2f) * sin(x * (frequency * 0.8f) + phaseShift2)
+                    var localAmplitude = baseAmplitude * 1.3f
+                    touchPoint?.let { tp ->
+                        val distance = kotlin.math.abs(x - tp.x)
+                        val influence = exp(-distance / 100f) * animatedTouchAmplitude * 1.2f
+                        localAmplitude += influence
+                    }
+                    val y = waveYPosition + localAmplitude * sin(x * (frequency * 0.7f) + phaseShift2)
                     lineTo(x.toFloat(), y)
                 }
                 lineTo(width, height)
@@ -247,12 +319,121 @@ fun LiquidWaveBackground(
             drawPath(
                 path = path2,
                 brush = Brush.verticalGradient(
-                    colors = listOf(primaryColor.copy(alpha = 0.7f), secondaryColor.copy(alpha = 0.8f)),
-                    endY = waveYPosition
+                    colors = listOf(
+                        primaryColor.copy(alpha = 0.6f),
+                        secondaryColor.copy(alpha = 0.7f)
+                    ),
+                    startY = waveYPosition,
+                    endY = height
+                )
+            )
+
+            val path3 = Path().apply {
+                moveTo(0f, waveYPosition)
+                for (x in 0..width.toInt()) {
+                    var localAmplitude = baseAmplitude * 0.8f
+                    touchPoint?.let { tp ->
+                        val distance = kotlin.math.abs(x - tp.x)
+                        val influence = exp(-distance / 60f) * animatedTouchAmplitude * 0.8f
+                        localAmplitude += influence
+                    }
+                    val y = waveYPosition + localAmplitude * sin(x * (frequency * 1.2f) + phaseShift3)
+                    lineTo(x.toFloat(), y)
+                }
+                lineTo(width, height)
+                lineTo(0f, height)
+                close()
+            }
+            drawPath(
+                path = path3,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        primaryColor.copy(alpha = 0.8f),
+                        primaryColor
+                    ),
+                    startY = waveYPosition,
+                    endY = height
                 )
             )
         }
         content()
+    }
+}
+
+@SuppressLint("DefaultLocale")
+@Composable
+private fun WaveContentCard(
+    percentage: Int,
+    cupsLeft: Float,
+    isAnimating: Boolean,
+    contentColor: Color,
+    accentColor: Color,
+    onCupSelected: (Float) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .shadow(16.dp, RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(28.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.25f),
+                        Color.White.copy(alpha = 0.15f)
+                    )
+                )
+            )
+            .padding(vertical = 24.dp, horizontal = 20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "Today's Progress",
+                fontSize = 15.sp,
+                color = contentColor.copy(alpha = 0.8f),
+                fontWeight = FontWeight.Medium
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            AnimatedPercentage(
+                percentage = percentage,
+                isAnimating = isAnimating,
+                textColor = contentColor
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.WaterDrop,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = "${String.format("%.1f", cupsLeft)} cups to go",
+                    fontSize = 14.sp,
+                    color = contentColor.copy(alpha = 0.7f),
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            CupSelector(
+                onCupSelected = onCupSelected,
+                accentColor = accentColor,
+                textColor = contentColor
+            )
+        }
     }
 }
 
@@ -268,7 +449,7 @@ private fun AnimatedPercentage(
         label = "percentage"
     )
     val scale by animateFloatAsState(
-        targetValue = if (isAnimating) 1.1f else 1f,
+        targetValue = if (isAnimating) 1.15f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessLow
@@ -278,7 +459,7 @@ private fun AnimatedPercentage(
 
     Text(
         text = "$animatedPercentage%",
-        fontSize = 72.sp,
+        fontSize = 64.sp,
         fontWeight = FontWeight.Bold,
         color = textColor,
         modifier = Modifier.graphicsLayer {
@@ -291,20 +472,25 @@ private fun AnimatedPercentage(
 @Composable
 private fun CupSelector(
     onCupSelected: (Float) -> Unit,
-    turquoiseColor: Color,
+    accentColor: Color,
     textColor: Color
 ) {
-    val cupSizes = listOf(0.5f, 1f, 1.5f)
+    val cupSizes = listOf(
+        Pair(0.5f, "½"),
+        Pair(1f, "1"),
+        Pair(1.5f, "1½")
+    )
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        cupSizes.forEach { size ->
+        cupSizes.forEach { (size, label) ->
             CupButton(
                 cups = size,
+                label = label,
                 onClick = { onCupSelected(size) },
-                turquoiseColor = turquoiseColor,
+                accentColor = accentColor,
                 textColor = textColor
             )
         }
@@ -314,339 +500,511 @@ private fun CupSelector(
 @Composable
 private fun CupButton(
     cups: Float,
+    label: String,
     onClick: () -> Unit,
-    turquoiseColor: Color,
+    accentColor: Color,
     textColor: Color
 ) {
     var isPressed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.9f else 1f,
+        targetValue = if (isPressed) 0.85f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessHigh
         ),
         label = "scale"
     )
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+        modifier = Modifier.scale(scale)
     ) {
         FloatingActionButton(
             onClick = {
                 scope.launch {
                     isPressed = true
                     onClick()
-                    delay(150)
+                    delay(200)
                     isPressed = false
                 }
             },
             containerColor = Color.White,
-            contentColor = turquoiseColor,
+            contentColor = accentColor,
             modifier = Modifier
                 .size(64.dp)
-                .shadow(8.dp, CircleShape)
+                .shadow(10.dp, CircleShape)
         ) {
-            Text(
-                text = "+",
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Add $cups cup",
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = label,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "${cups} Cup",
+            text = "Cup",
             fontSize = 12.sp,
-            color = textColor.copy(alpha = 0.9f),
+            color = textColor.copy(alpha = 0.8f),
             fontWeight = FontWeight.Medium
         )
     }
 }
 
+@SuppressLint("DefaultLocale")
 @Composable
-private fun WeeklyChallengeCard(
-    challenges: List<WeeklyChallenge>,
-    weeklyProgress: Int,
+private fun TodayProgressCard(
+    currentCups: Float,
+    targetCups: Float,
+    primaryColor: Color
+) {
+    val progress = (currentCups / targetCups).coerceIn(0f, 1f)
+
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
+        label = "progress"
+    )
+
+    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+    val pulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.3f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = EaseInOutCubic),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(10.dp, RoundedCornerShape(24.dp)),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
+                        )
+                    )
+                )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .shadow(6.dp, RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            primaryColor.copy(alpha = 0.2f),
+                                            primaryColor.copy(alpha = 0.1f)
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocalDrink,
+                                contentDescription = null,
+                                tint = primaryColor,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "Today's Intake",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Keep it up! 💧",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF9575CD).copy(alpha = 0.15f))
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Schedule,
+                                contentDescription = null,
+                                tint = Color(0xFF9575CD),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "2h",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF9575CD)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Column {
+                        Text(
+                            text = String.format("%.1f", currentCups),
+                            fontSize = 40.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = primaryColor
+                        )
+                        Text(
+                            text = "cups consumed",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                    }
+
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = String.format("%.0f", targetCups),
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                        )
+                        Text(
+                            text = "daily goal",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(primaryColor.copy(alpha = 0.15f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(animatedProgress)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        primaryColor.copy(alpha = pulseAlpha + 0.4f),
+                                        primaryColor
+                                    )
+                                )
+                            )
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "${(animatedProgress * 100).toInt()}% of daily goal",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = primaryColor,
+                    modifier = Modifier.align(Alignment.End)
+                )
+            }
+        }
+    }
+}
+
+@SuppressLint("DefaultLocale")
+@Composable
+private fun HourlyBreakdownCard(
+    hourlyData: List<HourlyIntake>,
+    currentHour: Int,
     primaryColor: Color
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 4.dp,
-                shape = RoundedCornerShape(20.dp)
-            ),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Weekly Challenge",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-
-                val currentStepIndex = challenges.indexOfFirst { !it.completed }.let {
-                    if (it == -1) challenges.size else it
-                }
-                challenges.forEachIndexed { index, challenge ->
-                    ChallengeStep(
-                        challenge = challenge,
-                        isCurrent = index == currentStepIndex,
-                        isCompleted = challenge.completed,
-                        isLastStep = index == challenges.lastIndex
-                    )
-                }
-            }
-            WeeklyOverview(
-                progress = weeklyProgress,
-                primaryColor = primaryColor
-            )
-        }
-    }
-}
-
-@Composable
-private fun WeeklyOverview(progress: Int, primaryColor: Color) {
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress / 100f,
-        animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
-        label = "weekly_progress_animation"
-    )
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding(start = 16.dp)
+            .shadow(10.dp, RoundedCornerShape(24.dp)),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(90.dp)
-        ) {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val strokeWidth = 12.dp.toPx()
-                drawArc(
-                    color = primaryColor.copy(alpha = 0.1f),
-                    startAngle = -90f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-                drawArc(
-                    color = primaryColor,
-                    startAngle = -90f,
-                    sweepAngle = 360 * animatedProgress,
-                    useCenter = false,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "$progress%",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = primaryColor
-                )
-                Text(
-                    text = "UP",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = primaryColor.copy(alpha = 0.8f)
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = "From last week",
-            textAlign = TextAlign.Center,
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-        )
-    }
-}
-
-@Composable
-private fun ChallengeStep(
-    challenge: WeeklyChallenge,
-    isCurrent: Boolean,
-    isCompleted: Boolean,
-    isLastStep: Boolean
-) {
-    val activeColor = Color(0xFF6DD5B0)
-    val inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            val icon = when {
-                isCompleted -> Icons.Filled.CheckCircle
-                isCurrent -> Icons.Filled.Adjust
-                else -> Icons.Outlined.Circle
-            }
-            Icon(
-                imageVector = icon,
-                contentDescription = challenge.level,
-                modifier = Modifier.size(24.dp),
-                tint = if (isCompleted || isCurrent) activeColor else inactiveColor
-            )
-            if (!isLastStep) {
-                Box(
-                    modifier = Modifier
-                        .height(24.dp)
-                        .width(2.dp)
-                        .background(color = if (isCompleted) activeColor else inactiveColor)
-                )
-            }
-        }
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(
-            text = challenge.level,
-            fontSize = 14.sp,
-            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-            color = if (isCompleted || isCurrent) MaterialTheme.colorScheme.onSurface
-            else inactiveColor
-        )
-    }
-}
-
-@Composable
-private fun HydrationChart(
-    hourlyData: List<HourlyIntake>,
-    turquoiseColor: Color
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = 4.dp,
-                shape = RoundedCornerShape(20.dp)
-            ),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    ) {
-        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp)
-        ) {
-            Text(
-                text = "Hourly Breakdown",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-
-            if (hourlyData.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(150.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No data yet today",
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
+                        )
                     )
-                }
-            } else {
-                val maxCups = (hourlyData.maxOfOrNull { it.cups } ?: 0f).coerceAtLeast(1f)
-                val animationProgress by animateFloatAsState(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
-                    label = "chart_draw_animation"
                 )
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(150.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (hourlyData.size < 2) return@Canvas
-
-                    val pointSpacing = size.width / (hourlyData.size - 1)
-                    val points = hourlyData.mapIndexed { index, intake ->
-                        val x = index * pointSpacing
-                        val y = size.height - ((intake.cups / maxCups) * size.height * animationProgress)
-                        PointF(x, y)
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .shadow(6.dp, RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        primaryColor.copy(alpha = 0.2f),
+                                        primaryColor.copy(alpha = 0.1f)
+                                    )
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Timeline,
+                            contentDescription = null,
+                            tint = primaryColor,
+                            modifier = Modifier.size(26.dp)
+                        )
                     }
+                    Column {
+                        Text(
+                            text = "Hourly Breakdown",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Your intake throughout the day",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                    }
+                }
 
-                    val linePath = Path().apply {
-                        moveTo(points.first().x, points.first().y)
-                        for (i in 0 until points.size - 1) {
-                            val current = points[i]
-                            val next = points[i + 1]
-                            val controlX1 = (current.x + next.x) / 2f
-                            cubicTo(controlX1, current.y, controlX1, next.y, next.x, next.y)
+                Spacer(modifier = Modifier.height(24.dp))
+
+                if (hourlyData.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(160.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.WaterDrop,
+                                contentDescription = null,
+                                tint = primaryColor.copy(alpha = 0.3f),
+                                modifier = Modifier.size(56.dp)
+                            )
+                            Text(
+                                text = "No intake recorded yet",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                            )
+                            Text(
+                                text = "Add water to see your progress",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                            )
                         }
                     }
-                    val fillPath = Path().apply {
-                        addPath(linePath)
-                        lineTo(size.width, size.height)
-                        lineTo(0f, size.height)
-                        close()
+                } else {
+                    val maxCups = (hourlyData.maxOfOrNull { it.cups } ?: 0f).coerceAtLeast(1f)
+
+                    var animationTriggered by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        delay(400)
+                        animationTriggered = true
                     }
-                    drawPath(
-                        path = fillPath,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                turquoiseColor.copy(alpha = 0.4f),
-                                turquoiseColor.copy(alpha = 0.0f)
-                            ),
-                            endY = size.height
-                        )
+
+                    val animationProgress by animateFloatAsState(
+                        targetValue = if (animationTriggered) 1f else 0f,
+                        animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
+                        label = "bar_animation"
                     )
-                    drawPath(
-                        path = linePath,
-                        color = turquoiseColor,
-                        style = Stroke(width = 6f, cap = StrokeCap.Round)
-                    )
-                    points.forEach { point ->
-                        drawCircle(
-                            color = turquoiseColor,
-                            radius = 8f * animationProgress,
-                            center = Offset(point.x, point.y)
-                        )
-                        drawCircle(
-                            color = Color.White,
-                            radius = 4f * animationProgress,
-                            center = Offset(point.x, point.y)
-                        )
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        hourlyData.forEach { intake ->
+                            val isCurrentHour = intake.hour == currentHour
+                            val barProgress = (intake.cups / maxCups) * animationProgress
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier.width(55.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (isCurrentHour) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(primaryColor)
+                                            )
+                                        }
+                                        Text(
+                                            text = String.format("%02d:00", intake.hour),
+                                            fontSize = 13.sp,
+                                            fontWeight = if (isCurrentHour) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (isCurrentHour)
+                                                primaryColor
+                                            else
+                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                        )
+                                    }
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(32.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(
+                                            if (isCurrentHour)
+                                                primaryColor.copy(alpha = 0.12f)
+                                            else
+                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                                        )
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .fillMaxWidth(barProgress)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    colors = if (isCurrentHour)
+                                                        listOf(primaryColor, primaryColor.copy(alpha = 0.85f))
+                                                    else
+                                                        listOf(primaryColor.copy(alpha = 0.6f), primaryColor.copy(alpha = 0.45f))
+                                                )
+                                            )
+                                    )
+
+                                    if (intake.cups > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(horizontal = 12.dp),
+                                            contentAlignment = Alignment.CenterEnd
+                                        ) {
+                                            Text(
+                                                text = String.format("%.1f", intake.cups),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (barProgress > 0.4f)
+                                                    Color.White
+                                                else
+                                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    val labelWeight = 1f / hourlyData.size.coerceAtLeast(1)
-                    hourlyData.forEach { intake ->
-                        Text(
-                            text = "${intake.hour}h",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            modifier = Modifier.weight(labelWeight),
-                            textAlign = TextAlign.Center
-                        )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(primaryColor.copy(alpha = 0.1f))
+                            .padding(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Summarize,
+                                    contentDescription = null,
+                                    tint = primaryColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Total today",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                                )
+                            }
+                            Text(
+                                text = String.format("%.1f cups", hourlyData.sumOf { it.cups.toDouble() }),
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryColor
+                            )
+                        }
                     }
                 }
             }
