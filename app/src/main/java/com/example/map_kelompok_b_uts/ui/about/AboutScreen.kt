@@ -1,23 +1,25 @@
 package com.example.map_kelompok_b_uts.ui.about
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -26,450 +28,491 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.map_kelompok_b_uts.R
+import kotlinx.coroutines.delay
 
-/*================================== About Screen ================================== */
-/**
- * Displays detailed information about the app, team, and legal notices.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(
     onBackClick: () -> Unit
 ) {
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = { Text("About App", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
-                )
-            )
-        }
-    ) { paddingValues ->
-        // LazyColumn efficiently displays a scrollable list of items.
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+    val aboutGreen = Color(0xFF4CAF93)
+
+    var isVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(100)
+        isVisible = true
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize()
         ) {
-            item { AppHeaderSection() }
-            item { AppDescriptionCard() }
-            item { FeaturesCard() }
-            item { TeamCard() }
-            item { SocialLinksCard() }
-            item { LegalInfoCard() }
-            item { CopyrightFooter() }
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(tween(400)) + slideInVertically(
+                    initialOffsetY = { -50 },
+                    animationSpec = tween(400, easing = EaseOutCubic)
+                )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    aboutGreen.copy(alpha = 0.15f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onBackClick) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                        Text(
+                            text = "About App",
+                            modifier = Modifier.weight(1f),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 22.sp,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Spacer(modifier = Modifier.width(48.dp))
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Spacer(modifier = Modifier.height(8.dp))
+
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(tween(500, delayMillis = 100)) + scaleIn(
+                        initialScale = 0.9f,
+                        animationSpec = tween(500, delayMillis = 100, easing = EaseOutCubic)
+                    )
+                ) {
+                    AppHeaderSection(aboutGreen)
+                }
+
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(tween(500, delayMillis = 200)) + slideInVertically(
+                        initialOffsetY = { 30 },
+                        animationSpec = tween(500, delayMillis = 200, easing = EaseOutCubic)
+                    )
+                ) {
+                    AppDescriptionCard()
+                }
+
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(tween(500, delayMillis = 300)) + slideInVertically(
+                        initialOffsetY = { 30 },
+                        animationSpec = tween(500, delayMillis = 300, easing = EaseOutCubic)
+                    )
+                ) {
+                    WhatsInsideCard()
+                }
+
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(tween(500, delayMillis = 400)) + slideInVertically(
+                        initialOffsetY = { 30 },
+                        animationSpec = tween(500, delayMillis = 400, easing = EaseOutCubic)
+                    )
+                ) {
+                    AppInfoCard()
+                }
+
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(tween(500, delayMillis = 500)) + slideInVertically(
+                        initialOffsetY = { 30 },
+                        animationSpec = tween(500, delayMillis = 500, easing = EaseOutCubic)
+                    )
+                ) {
+                    AcknowledgmentsCard()
+                }
+
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(tween(500, delayMillis = 600))
+                ) {
+                    CopyrightFooter()
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+            }
         }
     }
 }
 
-/*================================== UI Components (Private) ================================== */
-/**
- * Header section with the app icon and name.
- * Private because it's only used within this screen file.
- */
 @Composable
-private fun AppHeaderSection() {
+private fun AppHeaderSection(accentColor: Color) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.app_logo),
-            contentDescription = "FaceWell App Logo",
+        Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(8.dp)),
-            contentScale = ContentScale.Fit
-        )
+                .size(100.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(accentColor.copy(alpha = 0.1f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.app_logo),
+                contentDescription = "FaceWell App Logo",
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(16.dp)),
+                contentScale = ContentScale.Fit
+            )
+        }
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = "FaceWell",
-            style = MaterialTheme.typography.headlineMedium,
+            fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
+        )
+        Text(
+            text = "Your Personal Wellness Companion",
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
         )
     }
 }
 
-/**
- * A styled card containing the main description of the application.
- */
 @Composable
 private fun AppDescriptionCard() {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(4.dp, RoundedCornerShape(20.dp)), // Soft shadow for depth
+            .shadow(6.dp, RoundedCornerShape(20.dp)),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                text = "About This App",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF5C6BC0).copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = Color(0xFF5C6BC0),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "About FaceWell",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
-            // trimIndent() removes leading whitespace from this multi-line string.
             Text(
-                text = """
-                    This application was developed by Kelompok B as a project for the Mobile Application Programming course. It is designed as an all-in-one companion for building healthier habits, allowing you to track key wellness metrics like hydration, sleep quality, and energy levels in a simple, modern interface.
-                """.trimIndent(),
+                text = "FaceWell is your all-in-one companion for building healthier habits. Track your hydration, monitor sleep quality, count your daily steps, and manage your overall wellness in a simple, modern interface designed to help you feel your best every day.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                lineHeight = 24.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                lineHeight = 22.sp,
                 textAlign = TextAlign.Justify
             )
         }
     }
 }
 
-/**
- * A card that lists the key features of the application.
- */
 @Composable
-private fun FeaturesCard() {
+private fun WhatsInsideCard() {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(4.dp, RoundedCornerShape(20.dp)),
+            .shadow(6.dp, RoundedCornerShape(20.dp)),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                text = "Key Features",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            FeatureItem(
-                icon = Icons.Default.Security,
-                title = "Secure & Private",
-                description = "Your data is encrypted and protected"
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            FeatureItem(
-                icon = Icons.Default.Speed,
-                title = "Fast Performance",
-                description = "Optimized for smooth experience"
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            FeatureItem(
-                icon = Icons.Default.Cloud,
-                title = "Cloud Sync",
-                description = "Access your data anywhere"
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            FeatureItem(
-                icon = Icons.Default.Palette,
-                title = "Modern Design",
-                description = "Beautiful Material Design 3 interface"
-            )
-        }
-    }
-}
-
-/**
- * A reusable row for displaying a single feature item with an icon and text.
- */
-@Composable
-private fun FeatureItem(icon: ImageVector, title: String, description: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = icon,
-            contentDescription = title,
-            modifier = Modifier.size(40.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-/**
- * Card for displaying information about the development team.
- */
-@Composable
-private fun TeamCard() {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(4.dp, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "Development Team",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Group,
-                    contentDescription = "Team",
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF4CAF93).copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Apps,
+                        contentDescription = null,
+                        tint = Color(0xFF4CAF93),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "What's Inside",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
             Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "Made by",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+
+            FeatureRow(
+                icon = Icons.Default.Bedtime,
+                iconColor = Color(0xFF9575CD),
+                title = "Sleep Tracking",
+                description = "Monitor your sleep quality and patterns"
             )
-            Text(
-                text = "Kelompok B",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+            Spacer(modifier = Modifier.height(12.dp))
+            FeatureRow(
+                icon = Icons.Default.WaterDrop,
+                iconColor = Color(0xFF4FC3F7),
+                title = "Hydration",
+                description = "Track your daily water intake"
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Mobile Application Programming",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+            Spacer(modifier = Modifier.height(12.dp))
+            FeatureRow(
+                icon = Icons.Default.DirectionsRun,
+                iconColor = Color(0xFF4CAF93),
+                title = "Step Counter",
+                description = "Count your daily steps and activity"
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            FeatureRow(
+                icon = Icons.Default.FavoriteBorder,
+                iconColor = Color(0xFFEF5350),
+                title = "Wellness Goals",
+                description = "Set and achieve your health goals"
             )
         }
     }
 }
 
-/**
- * Card that groups social media and other external contact links.
- */
 @Composable
-private fun SocialLinksCard() {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(4.dp, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                text = "Connect With Us",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            SocialLinkItem(
-                icon = Icons.Default.Language,
-                title = "Website",
-                subtitle = "www.kelompokb.com",
-                onClick = { /* TODO: Implement intent to open URL */ }
-            )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            SocialLinkItem(
-                icon = Icons.Default.Email,
-                title = "Email",
-                subtitle = "contact@kelompokb.com",
-                onClick = { /* TODO: Implement intent for email */ }
-            )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            SocialLinkItem(
-                icon = Icons.Default.Code,
-                title = "GitHub",
-                subtitle = "github.com/kelompokb",
-                onClick = { /* TODO: Implement intent to open URL */ }
+private fun FeatureRow(
+    icon: ImageVector,
+    iconColor: Color,
+    title: String,
+    description: String
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(iconColor.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconColor,
+                modifier = Modifier.size(24.dp)
             )
         }
-    }
-}
-
-/**
- * A reusable, clickable row for a single social media link.
- */
-@Composable
-private fun SocialLinkItem(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = title,
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Spacer(modifier = Modifier.width(14.dp))
+        Column {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = description,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
         }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-            contentDescription = "Open",
-            modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
-/**
- * Card that groups links to legal documents like the privacy policy.
- */
 @Composable
-private fun LegalInfoCard() {
+private fun AppInfoCard() {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(4.dp, RoundedCornerShape(20.dp)),
+            .shadow(6.dp, RoundedCornerShape(20.dp)),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                text = "Legal Information",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFFF9800).copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PhoneAndroid,
+                        contentDescription = null,
+                        tint = Color(0xFFFF9800),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "App Info",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
             Spacer(modifier = Modifier.height(16.dp))
-            LegalItem(
-                icon = Icons.Default.Policy,
-                title = "Privacy Policy",
-                onClick = { /* TODO: Navigate to privacy policy screen */ }
+
+            InfoRow(label = "Version", value = "1.0.0")
+            Spacer(modifier = Modifier.height(8.dp))
+            InfoRow(label = "Platform", value = "Android")
+            Spacer(modifier = Modifier.height(8.dp))
+            InfoRow(label = "Last Updated", value = "December 2024")
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+        )
+        Text(
+            text = value,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun AcknowledgmentsCard() {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(6.dp, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE91E63).copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Favorite,
+                        contentDescription = null,
+                        tint = Color(0xFFE91E63),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "Built With",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+
+            TechItem(name = "Jetpack Compose", description = "Modern Android UI toolkit")
+            Spacer(modifier = Modifier.height(8.dp))
+            TechItem(name = "Material Design 3", description = "Beautiful, accessible design")
+            Spacer(modifier = Modifier.height(8.dp))
+            TechItem(name = "Firebase", description = "Cloud services & authentication")
+            Spacer(modifier = Modifier.height(8.dp))
+            TechItem(name = "Kotlin", description = "Concise & safe programming")
+        }
+    }
+}
+
+@Composable
+private fun TechItem(name: String, description: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Default.Check,
+            contentDescription = null,
+            tint = Color(0xFF4CAF93),
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column {
+            Text(
+                text = name,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
             )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            LegalItem(
-                icon = Icons.Default.Description,
-                title = "Terms of Service",
-                onClick = { /* TODO: Navigate to terms screen */ }
-            )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            LegalItem(
-                icon = Icons.AutoMirrored.Filled.LibraryBooks,
-                title = "Open Source Licenses",
-                onClick = { /* TODO: Navigate to licenses screen */ }
+            Text(
+                text = description,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
             )
         }
     }
 }
 
-/**
- * A reusable, clickable row for a single legal document link.
- */
-@Composable
-private fun LegalItem(icon: ImageVector, title: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = title,
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f)
-        )
-        Icon(
-            imageVector = Icons.Default.ChevronRight,
-            contentDescription = "Navigate",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-/**
- * A simple footer for displaying copyright information.
- */
 @Composable
 private fun CopyrightFooter() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "© 2025 Kelompok B",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.Medium
+            text = "© 2025 FaceWell",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
         )
-        Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "All Rights Reserved",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            text = "Made with ❤️ for your wellness",
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
         )
     }
 }
-
-/*================================== More Explanation ================================== */
-/*
- * 1. @OptIn: Acknowledges use of an experimental API (ExperimentalMaterial3Api) that might change.
- *
- * 2. Scaffold: Provides a standard Material Design layout structure (e.g., top bar, content area).
- *
- * 3. LazyColumn: Renders only the visible items on screen, making it efficient for long, scrollable lists.
- *
- * 4. private fun: Restricts a function's visibility to the current file, perfect for helper components.
- *
- * 5. ImageVector: The object used to represent vector graphics, like the Material Design Icons.
- *
- * 6. Arrangement.spacedBy: A simple way to add uniform spacing between items in a Column or Row.
- */
