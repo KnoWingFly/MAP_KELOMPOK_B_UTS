@@ -739,11 +739,13 @@ private fun ProfileInputCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(6.dp, RoundedCornerShape(20.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
+        )
     ) {
         Column(
             modifier = Modifier
@@ -832,7 +834,7 @@ private fun BMIResultCard(bmi: Double, category: String?) {
         "Underweight" -> Color(0xFF2196F3) to "< 18.5"
         "Normal" -> Color(0xFF4CAF93) to "18.5 - 24.9"
         "Overweight" -> Color(0xFFFF9800) to "25.0 - 29.9"
-        "Obese" -> Color(0xFFEF5350) to "≥ 30.0"
+        "Obese" -> Color(0xFFEF5350) to "Ã¢â€°Â¥ 30.0"
         else -> MaterialTheme.colorScheme.onSurface to ""
     }
 

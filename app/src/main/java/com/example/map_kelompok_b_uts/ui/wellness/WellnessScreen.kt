@@ -370,15 +370,14 @@ private fun WellnessGoalCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 8.dp,
-                shape = RoundedCornerShape(20.dp),
-                spotColor = interactionColor.copy(alpha = 0.15f)
-            )
             .clickable { onClick() },
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            interactionColor.copy(alpha = 0.2f)
         )
     ) {
         Row(
