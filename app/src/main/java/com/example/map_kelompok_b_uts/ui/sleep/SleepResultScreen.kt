@@ -1,12 +1,14 @@
 package com.example.map_kelompok_b_uts.ui.sleep
 
 import android.annotation.SuppressLint
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -14,12 +16,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,283 +63,587 @@ fun SleepResultsScreen(
         )
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+    val sleepGreen = Color(0xFF4CAF93)
+    val scrollState = rememberScrollState()
+    var isVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        isVisible = true
+    }
+
+    val categoryColor = when (sleepResult.category) {
+        "Excellent" -> Color(0xFF4CAF50)
+        "Good" -> sleepGreen
+        "Fair" -> Color(0xFFFF9800)
+        else -> Color(0xFFF44336)
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
     ) {
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .verticalScroll(scrollState)
         ) {
-            item {
-                Spacer(modifier = Modifier.height(32.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                categoryColor.copy(alpha = 0.2f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    AnimatedVisibility(
+                        visible = isVisible,
+                        enter = fadeIn(tween(500)) + scaleIn(
+                            initialScale = 0.5f,
+                            animationSpec = tween(500, easing = EaseOutBack)
+                        )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .clip(CircleShape)
+                                .background(categoryColor.copy(alpha = 0.15f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.WbSunny,
+                                contentDescription = null,
+                                tint = categoryColor,
+                                modifier = Modifier.size(40.dp)
+                            )
+                        }
+                    }
 
-                AnimatedSunIcon()
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                Spacer(modifier = Modifier.height(24.dp))
+                    AnimatedVisibility(
+                        visible = isVisible,
+                        enter = fadeIn(tween(500, delayMillis = 100))
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "Good Morning!",
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = "You slept for",
+                                fontSize = 16.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                    }
 
-                Text(
-                    text = "You slept for",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                val hours = sleepResult.totalHours.toInt()
-                val minutes = ((sleepResult.totalHours - hours) * 60).toInt()
-                Text(
-                    text = "${hours}h ${minutes}m",
-                    fontSize = 64.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
+                    val hours = sleepResult.totalHours.toInt()
+                    val minutes = ((sleepResult.totalHours - hours) * 60).toInt()
 
+                    AnimatedVisibility(
+                        visible = isVisible,
+                        enter = fadeIn(tween(500, delayMillis = 200)) + scaleIn(
+                            initialScale = 0.8f,
+                            animationSpec = tween(500, delayMillis = 200, easing = EaseOutCubic)
+                        )
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Text(
+                                text = hours.toString(),
+                                fontSize = 72.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = "h",
+                                fontSize = 28.sp,
+                                color = categoryColor,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(bottom = 14.dp, start = 4.dp, end = 12.dp)
+                            )
+                            Text(
+                                text = minutes.toString(),
+                                fontSize = 72.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = "m",
+                                fontSize = 28.sp,
+                                color = categoryColor,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(bottom = 14.dp, start = 4.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    AnimatedVisibility(
+                        visible = isVisible,
+                        enter = fadeIn(tween(500, delayMillis = 300)) + scaleIn(
+                            initialScale = 0.8f,
+                            animationSpec = tween(500, delayMillis = 300, easing = EaseOutCubic)
+                        )
+                    ) {
+                        ScoreBadge(
+                            score = sleepResult.score,
+                            category = sleepResult.category,
+                            categoryColor = categoryColor
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+            ) {
                 Spacer(modifier = Modifier.height(8.dp))
 
-                ScoreCard(
-                    score = sleepResult.score,
-                    category = sleepResult.category
-                )
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(tween(500, delayMillis = 400)) + slideInVertically(
+                        initialOffsetY = { 30 },
+                        animationSpec = tween(500, delayMillis = 400, easing = EaseOutCubic)
+                    )
+                ) {
+                    Column {
+                        Text(
+                            text = "Sleep Breakdown",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
+
+                        SleepStagesCard(
+                            remMinutes = sleepHistory.remMinutes,
+                            deepSleepMinutes = sleepHistory.deepSleepMinutes,
+                            lightSleepMinutes = sleepHistory.lightSleepMinutes,
+                            awakeMinutes = sleepHistory.awakeMinutes
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(tween(500, delayMillis = 500)) + slideInVertically(
+                        initialOffsetY = { 30 },
+                        animationSpec = tween(500, delayMillis = 500, easing = EaseOutCubic)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        StatCard(
+                            icon = Icons.Default.Bedtime,
+                            iconColor = Color(0xFF9C27B0),
+                            label = "REM Sleep",
+                            value = String.format("%.1fh", sleepResult.remHours),
+                            modifier = Modifier.weight(1f)
+                        )
+                        StatCard(
+                            icon = Icons.Default.DarkMode,
+                            iconColor = Color(0xFF3F51B5),
+                            label = "Deep Sleep",
+                            value = String.format("%.1fh", sleepResult.deepSleepHours),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(tween(500, delayMillis = 600)) + slideInVertically(
+                        initialOffsetY = { 30 },
+                        animationSpec = tween(500, delayMillis = 600, easing = EaseOutCubic)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        StatCard(
+                            icon = Icons.Default.LightMode,
+                            iconColor = Color(0xFF2196F3),
+                            label = "Light Sleep",
+                            value = String.format("%.1fh", sleepResult.lightSleepHours),
+                            modifier = Modifier.weight(1f)
+                        )
+                        StatCard(
+                            icon = Icons.Default.AccessTime,
+                            iconColor = Color(0xFFFF9800),
+                            label = "Awake Time",
+                            value = "${sleepResult.awakeMinutes}m",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                if (sleepHistory.sensorSnapshots.isNotEmpty()) {
+                    AnimatedVisibility(
+                        visible = isVisible,
+                        enter = fadeIn(tween(500, delayMillis = 700)) + slideInVertically(
+                            initialOffsetY = { 30 },
+                            animationSpec = tween(500, delayMillis = 700, easing = EaseOutCubic)
+                        )
+                    ) {
+                        Column {
+                            Text(
+                                text = "Sleep Activity",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.padding(bottom = 12.dp)
+                            )
+
+                            ActivityCard(
+                                disturbances = sleepResult.disturbances,
+                                snapshots = sleepHistory.sensorSnapshots
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+                }
+
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(tween(500, delayMillis = 800)) + scaleIn(
+                        initialScale = 0.9f,
+                        animationSpec = tween(500, delayMillis = 800, easing = EaseOutCubic)
+                    )
+                ) {
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(58.dp)
+                            .shadow(8.dp, RoundedCornerShape(18.dp)),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = sleepGreen)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Got it!",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(32.dp))
-
-                Text(
-                    text = "Sleep Stages Timeline",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp)
-                )
-
-                SleepStagesGraph(
-                    totalMinutes = sleepHistory.durationMinutes,
-                    remMinutes = sleepHistory.remMinutes,
-                    deepSleepMinutes = sleepHistory.deepSleepMinutes,
-                    lightSleepMinutes = sleepHistory.lightSleepMinutes,
-                    awakeMinutes = sleepHistory.awakeMinutes
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Text(
-                    text = "Movement & Sound Activity",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp)
-                )
-
-                ActivityGraphCard(
-                    disturbances = sleepResult.disturbances,
-                    totalMinutes = sleepHistory.durationMinutes,
-                    snapshots = sleepHistory.sensorSnapshots
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    StatCard(
-                        icon = Icons.Default.Bedtime,
-                        iconColor = Color(0xFF9C27B0),
-                        iconBgColor = Color(0xFF9C27B0).copy(alpha = 0.15f),
-                        label = "REM Sleep",
-                        value = String.format("%.1fh", sleepResult.remHours),
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    StatCard(
-                        icon = Icons.Default.DarkMode,
-                        iconColor = Color(0xFF3F51B5),
-                        iconBgColor = Color(0xFF3F51B5).copy(alpha = 0.15f),
-                        label = "Deep Sleep",
-                        value = String.format("%.1fh", sleepResult.deepSleepHours),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    StatCard(
-                        icon = Icons.Default.LightMode,
-                        iconColor = Color(0xFF2196F3),
-                        iconBgColor = Color(0xFF2196F3).copy(alpha = 0.15f),
-                        label = "Light Sleep",
-                        value = String.format("%.1fh", sleepResult.lightSleepHours),
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    StatCard(
-                        icon = Icons.Default.AccessTime,
-                        iconColor = Color(0xFFFF9800),
-                        iconBgColor = Color(0xFFFF9800).copy(alpha = 0.15f),
-                        label = "Awake",
-                        value = "${sleepResult.awakeMinutes}m",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(64.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Text(
-                        text = "Got it, Thanks!",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
             }
         }
     }
 }
 
 @Composable
-private fun SleepStagesGraph(
-    totalMinutes: Long,
+private fun ScoreBadge(
+    score: Int,
+    category: String,
+    categoryColor: Color
+) {
+    Card(
+        modifier = Modifier
+            .shadow(8.dp, RoundedCornerShape(24.dp)),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(categoryColor.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.EmojiEvents,
+                    contentDescription = null,
+                    tint = categoryColor,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = "$score",
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = categoryColor
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(categoryColor.copy(alpha = 0.15f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = category,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = categoryColor
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SleepStagesCard(
     remMinutes: Int,
     deepSleepMinutes: Int,
     lightSleepMinutes: Int,
     awakeMinutes: Int
 ) {
+    val deepColor = Color(0xFF3F51B5)
+    val remColor = Color(0xFF9C27B0)
+    val lightColor = Color(0xFF2196F3)
+    val awakeColor = Color(0xFFFF9800)
+
+    val total = remMinutes + deepSleepMinutes + lightSleepMinutes + awakeMinutes
+
+    var animationPlayed by remember { mutableStateOf(false) }
+    val animatedProgress by animateFloatAsState(
+        targetValue = if (animationPlayed) 1f else 0f,
+        animationSpec = tween(800, easing = EaseOutCubic),
+        label = "barProgress"
+    )
+
+    LaunchedEffect(Unit) {
+        animationPlayed = true
+    }
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(6.dp, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp)
+                .padding(16.dp)
         ) {
-            Canvas(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp)
+                    .height(24.dp)
+                    .clip(RoundedCornerShape(12.dp))
             ) {
-                val width = size.width
-                val height = size.height
-                val padding = 40f
-
-                val graphWidth = width - padding * 2
-                val graphHeight = height - padding
-
-                val deepColor = Color(0xFF3F51B5)
-                val remColor = Color(0xFF9C27B0)
-                val lightColor = Color(0xFF2196F3)
-                val awakeColor = Color(0xFFFF9800)
-
-                val stages = listOf(
-                    Triple("Deep", deepSleepMinutes, deepColor),
-                    Triple("REM", remMinutes, remColor),
-                    Triple("Light", lightSleepMinutes, lightColor),
-                    Triple("Awake", awakeMinutes, awakeColor)
-                )
-
-                val totalStageMinutes = stages.sumOf { it.second }
-                var currentX = padding
-
-                stages.forEach { (stage, minutes, color) ->
-                    if (minutes > 0) {
-                        val segmentWidth = (minutes.toFloat() / totalStageMinutes) * graphWidth
-
-                        val yPosition = when(stage) {
-                            "Awake" -> padding + 20f
-                            "Light" -> padding + 60f
-                            "REM" -> padding + 100f
-                            "Deep" -> padding + 140f
-                            else -> padding + 60f
-                        }
-
-                        drawRoundRect(
-                            color = color,
-                            topLeft = Offset(currentX, yPosition - 15f),
-                            size = androidx.compose.ui.geometry.Size(segmentWidth, 30f),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f)
-                        )
-
-                        currentX += segmentWidth
-                    }
+                if (deepSleepMinutes > 0) {
+                    Box(
+                        modifier = Modifier
+                            .weight(deepSleepMinutes.toFloat() / total * animatedProgress.coerceAtLeast(0.01f))
+                            .fillMaxHeight()
+                            .background(deepColor)
+                    )
                 }
-
-                drawLine(
-                    color = Color.Gray.copy(alpha = 0.3f),
-                    start = Offset(padding, padding),
-                    end = Offset(padding, height - padding / 2),
-                    strokeWidth = 2f
-                )
-
-                drawLine(
-                    color = Color.Gray.copy(alpha = 0.3f),
-                    start = Offset(padding, height - padding / 2),
-                    end = Offset(width - padding, height - padding / 2),
-                    strokeWidth = 2f
-                )
+                if (remMinutes > 0) {
+                    Box(
+                        modifier = Modifier
+                            .weight(remMinutes.toFloat() / total * animatedProgress.coerceAtLeast(0.01f))
+                            .fillMaxHeight()
+                            .background(remColor)
+                    )
+                }
+                if (lightSleepMinutes > 0) {
+                    Box(
+                        modifier = Modifier
+                            .weight(lightSleepMinutes.toFloat() / total * animatedProgress.coerceAtLeast(0.01f))
+                            .fillMaxHeight()
+                            .background(lightColor)
+                    )
+                }
+                if (awakeMinutes > 0) {
+                    Box(
+                        modifier = Modifier
+                            .weight(awakeMinutes.toFloat() / total * animatedProgress.coerceAtLeast(0.01f))
+                            .fillMaxHeight()
+                            .background(awakeColor)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                StageLegend("Awake", Color(0xFFFF9800))
-                StageLegend("Light", Color(0xFF2196F3))
-                StageLegend("REM", Color(0xFF9C27B0))
-                StageLegend("Deep", Color(0xFF3F51B5))
+                StageLegend("Deep", deepColor, "${(deepSleepMinutes / 60f * 10).roundToInt() / 10f}h")
+                StageLegend("REM", remColor, "${(remMinutes / 60f * 10).roundToInt() / 10f}h")
+                StageLegend("Light", lightColor, "${(lightSleepMinutes / 60f * 10).roundToInt() / 10f}h")
+                StageLegend("Awake", awakeColor, "${awakeMinutes}m")
             }
         }
     }
 }
 
 @Composable
-private fun ActivityGraphCard(
-    disturbances: Int,
-    totalMinutes: Long,
-    snapshots: List<SensorSnapshot> = emptyList()
+private fun StageLegend(label: String, color: Color, value: String) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(color)
+            )
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(
+            text = value,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun StatCard(
+    icon: ImageVector,
+    iconColor: Color,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .shadow(4.dp, RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconColor.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = label,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = value,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityCard(
+    disturbances: Int,
+    snapshots: List<SensorSnapshot>
+) {
+    val wakeUpTimes = remember(snapshots) {
+        val times = mutableListOf<org.threeten.bp.LocalDateTime>()
+        var isInWakePeriod = false
+
+        for (i in 2 until snapshots.size) {
+            val recentMovement = (snapshots[i - 2].movementIntensity + snapshots[i - 1].movementIntensity) / 2
+            val recentSound = (snapshots[i - 2].soundLevel + snapshots[i - 1].soundLevel) / 2
+            val curr = snapshots[i]
+
+            val movementSpike = curr.movementIntensity > recentMovement + 2.5f
+            val soundSpike = curr.soundLevel > recentSound + 12f
+            val isHighActivity = movementSpike || soundSpike
+
+            if (isHighActivity && !isInWakePeriod) {
+                times.add(curr.timestamp)
+                isInWakePeriod = true
+            } else if (!isHighActivity && isInWakePeriod) {
+                isInWakePeriod = false
+            }
+        }
+        times
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(6.dp, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp)
+                .padding(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -347,351 +652,63 @@ private fun ActivityGraphCard(
             ) {
                 Column {
                     Text(
-                        text = "Wake-Up Detections",
+                        text = "Wake-up Events",
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "$disturbances events",
-                        fontSize = 24.sp,
+                        text = "$disturbances detected",
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                Icon(
-                    imageVector = Icons.Default.Notifications,
-                    contentDescription = null,
-                    tint = Color(0xFFF44336),
-                    modifier = Modifier.size(32.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            if (snapshots.isNotEmpty()) {
-                // Extract wake-up times
-                val wakeUpTimes = mutableListOf<org.threeten.bp.LocalDateTime>()
-                var isInWakePeriod = false
-
-                for (i in 2 until snapshots.size) {
-                    val recentMovement = (snapshots[i-2].movementIntensity + snapshots[i-1].movementIntensity) / 2
-                    val recentSound = (snapshots[i-2].soundLevel + snapshots[i-1].soundLevel) / 2
-                    val curr = snapshots[i]
-
-                    val movementSpike = curr.movementIntensity > recentMovement + 2.5f
-                    val soundSpike = curr.soundLevel > recentSound + 12f
-                    val isHighActivity = movementSpike || soundSpike
-
-                    if (isHighActivity && !isInWakePeriod) {
-                        wakeUpTimes.add(curr.timestamp)
-                        isInWakePeriod = true
-                    } else if (!isHighActivity && isInWakePeriod) {
-                        isInWakePeriod = false
-                    }
-                }
-                if (wakeUpTimes.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Wake-up times detected:",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        wakeUpTimes.take(5).forEach { timestamp ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(vertical = 2.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.BedtimeOff,
-                                    contentDescription = null,
-                                    tint = Color(0xFFF44336),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = timestamp.format(org.threeten.bp.format.DateTimeFormatter.ofPattern("HH:mm")),
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-
-                        if (wakeUpTimes.size > 5) {
-                            Text(
-                                text = "+ ${wakeUpTimes.size - 5} more wake-ups",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                        }
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(80.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "No wake-up events detected",
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            } else {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(80.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Sleep session completed (no sensor data available)",
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StageLegend(
-    label: String,
-    color: Color
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(12.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(color)
-        )
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun AnimatedSunIcon() {
-    val infiniteTransition = rememberInfiniteTransition(label = "sun_pulse")
-
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = EaseInOut),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "sun_scale"
-    )
-
-    Box(
-        modifier = Modifier
-            .size(80.dp * scale)
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Default.WbSunny,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(48.dp)
-        )
-    }
-}
-
-@Composable
-private fun ScoreCard(
-    score: Int,
-    category: String
-) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = when (category) {
-            "Excellent" -> Color(0xFF4CAF50).copy(alpha = 0.15f)
-            "Good" -> Color(0xFF2196F3).copy(alpha = 0.15f)
-            "Fair" -> Color(0xFFFF9800).copy(alpha = 0.15f)
-            else -> Color(0xFFF44336).copy(alpha = 0.15f)
-        },
-        modifier = Modifier.padding(horizontal = 32.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.EmojiEvents,
-                contentDescription = null,
-                tint = when (category) {
-                    "Excellent" -> Color(0xFF4CAF50)
-                    "Good" -> Color(0xFF2196F3)
-                    "Fair" -> Color(0xFFFF9800)
-                    else -> Color(0xFFF44336)
-                },
-                modifier = Modifier.size(28.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = "$score",
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold,
-                color = when (category) {
-                    "Excellent" -> Color(0xFF4CAF50)
-                    "Good" -> Color(0xFF2196F3)
-                    "Fair" -> Color(0xFFFF9800)
-                    else -> Color(0xFFF44336)
-                }
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = category,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-@Composable
-private fun EfficiencyCard(efficiency: Float) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF00BCD4).copy(alpha = 0.15f)),
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFF44336).copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.TrendingUp,
+                        imageVector = Icons.Default.Notifications,
                         contentDescription = null,
-                        tint = Color(0xFF00BCD4),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column {
-                    Text(
-                        text = "Sleep Efficiency",
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = String.format("%.1f%%", efficiency),
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        tint = Color(0xFFF44336),
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            LinearProgressIndicator(
-                progress = { (efficiency / 100f).coerceIn(0f, 1f) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-                color = Color(0xFF00BCD4),
-                trackColor = Color(0xFF00BCD4).copy(alpha = 0.2f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun StatCard(
-    icon: ImageVector,
-    iconColor: Color,
-    iconBgColor: Color,
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(iconBgColor),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(20.dp)
-                )
+            if (wakeUpTimes.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                wakeUpTimes.take(4).forEach { timestamp ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFF44336))
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = timestamp.format(org.threeten.bp.format.DateTimeFormatter.ofPattern("HH:mm")),
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+                if (wakeUpTimes.size > 4) {
+                    Text(
+                        text = "+ ${wakeUpTimes.size - 4} more",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = label,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Medium
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = value,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
         }
     }
 }

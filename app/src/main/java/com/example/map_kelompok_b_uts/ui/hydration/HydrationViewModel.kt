@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.map_kelompok_b_uts.data.model.*
 import com.example.map_kelompok_b_uts.data.repository.HydrationRepository
+import com.example.map_kelompok_b_uts.data.repo.SettingsRepository
 import com.example.map_kelompok_b_uts.notifications.HydrationNotificationScheduler
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
@@ -16,6 +17,7 @@ class HydrationViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val repository = HydrationRepository()
     private val notificationScheduler = HydrationNotificationScheduler(application)
+    private val settingsRepository = SettingsRepository.getInstance(application)
 
     private val _hydrationData = MutableStateFlow(createInitialData())
     val hydrationData: StateFlow<HydrationData> = _hydrationData.asStateFlow()
@@ -38,24 +40,27 @@ class HydrationViewModel(application: Application) : AndroidViewModel(applicatio
     private val _nextReminderTime = MutableStateFlow("2h")
     val nextReminderTime: StateFlow<String> = _nextReminderTime.asStateFlow()
 
-    private var targetCups = 15.5f
+    private var targetCups = 8f
 
     init {
+        observeSettings()
         loadInitialData()
         observeTodaySessions()
         loadReminderPreferences()
     }
 
+    private fun observeSettings() {
+        viewModelScope.launch {
+            settingsRepository.settings.collect { settings ->
+                targetCups = settings.dailyWaterGoal.toFloat()
+                _hydrationData.value = _hydrationData.value.copy(targetCups = targetCups)
+            }
+        }
+    }
+
     private fun loadInitialData() {
         viewModelScope.launch {
             try {
-                val settings = repository.getOrCreateHydrationSettings()
-                targetCups = settings.targetCups
-
-                _hydrationData.value = _hydrationData.value.copy(
-                    targetCups = targetCups
-                )
-
                 calculateWeeklyStats()
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -247,7 +252,7 @@ class HydrationViewModel(application: Application) : AndroidViewModel(applicatio
         return HydrationData(
             date = currentDate,
             currentCups = 0f,
-            targetCups = 15.5f,
+            targetCups = 8f,
             sessions = emptyList()
         )
     }

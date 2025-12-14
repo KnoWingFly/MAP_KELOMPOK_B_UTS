@@ -61,8 +61,9 @@ fun SleepQualityScreen(
 
     val primaryColor = waveColors.first
     val secondaryColor = waveColors.second
+    val isDarkMode = isSystemInDarkTheme()
 
-    val contentColorOnWave = Color.White
+    val contentColorOnWave = if (isDarkMode) Color.White else Color.White
 
     var isVisible by remember { mutableStateOf(false) }
     var rippleIntensity by remember { mutableFloatStateOf(0f) }
@@ -118,29 +119,43 @@ fun SleepQualityScreen(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Row(
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .statusBarsPadding()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            IconButton(onClick = onBackClick) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = contentColorOnWave
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            primaryColor.copy(alpha = 0.9f),
+                                            primaryColor.copy(alpha = 0.6f),
+                                            Color.Transparent
+                                        )
+                                    )
                                 )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .statusBarsPadding()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = onBackClick) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = contentColorOnWave
+                                    )
+                                }
+                                Text(
+                                    text = "Sleep Quality",
+                                    modifier = Modifier.weight(1f),
+                                    textAlign = TextAlign.Center,
+                                    color = contentColorOnWave,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 22.sp
+                                )
+                                Spacer(modifier = Modifier.width(48.dp))
                             }
-                            Text(
-                                text = "Sleep Quality",
-                                modifier = Modifier.weight(1f),
-                                textAlign = TextAlign.Center,
-                                color = contentColorOnWave,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 22.sp
-                            )
-                            Spacer(modifier = Modifier.width(48.dp))
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -534,23 +549,15 @@ private fun SleepOverviewCard(
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
-                                .shadow(6.dp, RoundedCornerShape(14.dp))
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(
-                                            statusColor.copy(alpha = 0.2f),
-                                            statusColor.copy(alpha = 0.1f)
-                                        )
-                                    )
-                                ),
+                                .background(statusColor.copy(alpha = 0.15f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Bedtime,
                                 contentDescription = null,
                                 tint = statusColor,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                         Column {
@@ -715,23 +722,15 @@ private fun WeeklySleepChart(
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .shadow(6.dp, RoundedCornerShape(14.dp))
                             .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        primaryColor.copy(alpha = 0.2f),
-                                        primaryColor.copy(alpha = 0.1f)
-                                    )
-                                )
-                            ),
+                            .background(primaryColor.copy(alpha = 0.15f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.BarChart,
                             contentDescription = null,
                             tint = primaryColor,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                     Column {

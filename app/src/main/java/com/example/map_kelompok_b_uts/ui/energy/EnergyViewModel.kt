@@ -1,23 +1,27 @@
 package com.example.map_kelompok_b_uts.ui.energy
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.map_kelompok_b_uts.data.model.EnergyHistory
 import com.example.map_kelompok_b_uts.data.model.EnergyMetrics
 import com.example.map_kelompok_b_uts.data.repo.EnergyRepository
+import com.example.map_kelompok_b_uts.data.repo.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-class EnergyViewModel : ViewModel() {
+class EnergyViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = EnergyRepository()
+    private val settingsRepository = SettingsRepository.getInstance(application)
 
     private val _currentMetrics = MutableStateFlow(
         EnergyMetrics(
             stepsCount = 0,
-            stepsGoal = 8000,
+            stepsGoal = 10000,
             durationMinutes = 0,
             durationSeconds = 0,
             distanceKm = 0f,
@@ -41,7 +45,12 @@ class EnergyViewModel : ViewModel() {
 
     private fun observeCurrentMetrics() {
         viewModelScope.launch {
-            repository.getCurrentMetrics().collect { metrics ->
+            combine(
+                repository.getCurrentMetrics(),
+                settingsRepository.settings
+            ) { metrics, settings ->
+                metrics.copy(stepsGoal = settings.dailyStepGoal)
+            }.collect { metrics ->
                 _currentMetrics.value = metrics
             }
         }
@@ -63,9 +72,7 @@ class EnergyViewModel : ViewModel() {
     }
 
     fun updateStepsGoal(goal: Int) {
-        viewModelScope.launch {
-            repository.updateStepsGoal(goal)
-        }
+        settingsRepository.setDailyStepGoal(goal)
     }
 
     fun toggleNotification(enabled: Boolean) {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -19,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -50,6 +52,8 @@ fun EnergyTrackingScreen(
     var showHistory by remember { mutableStateOf(false) }
     var isVisible by remember { mutableStateOf(false) }
 
+    val energyGreen = Color(0xFF4CAF93)
+
     LaunchedEffect(Unit) {
         isVisible = true
         if (!StepCounterService.isServiceRunning()) {
@@ -57,52 +61,75 @@ fun EnergyTrackingScreen(
         }
     }
 
-    AnimatedVisibility(
-        visible = isVisible,
-        enter = fadeIn(animationSpec = tween(600))
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
     ) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = "Energy Level",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 22.sp
+        Column(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(tween(400)) + slideInVertically(
+                    initialOffsetY = { -50 },
+                    animationSpec = tween(400, easing = EaseOutCubic)
+                )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    energyGreen.copy(alpha = 0.15f),
+                                    Color.Transparent
+                                )
+                            )
                         )
-                    },
-                    navigationIcon = {
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         IconButton(onClick = onBackClick) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back"
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onBackground
                             )
                         }
-                    },
-                    actions = {
+                        Text(
+                            text = "Energy Tracker",
+                            modifier = Modifier.weight(1f),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 22.sp,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
                         IconButton(onClick = { showHistory = !showHistory }) {
                             Icon(
                                 imageVector = if (showHistory) Icons.Default.Close else Icons.Default.History,
-                                contentDescription = "History"
+                                contentDescription = "History",
+                                tint = MaterialTheme.colorScheme.onBackground
                             )
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color(0xFF1A1A2E)
-                    )
-                )
-            },
-            containerColor = Color(0xFF0F0F1E)
-        ) { paddingValues ->
+                    }
+                }
+            }
+
             if (showHistory) {
                 HistoryView(
                     history = history,
-                    modifier = Modifier.padding(paddingValues)
+                    isVisible = isVisible,
+                    primaryColor = energyGreen
                 )
             } else {
                 MainTrackingView(
                     metrics = metrics,
-                    modifier = Modifier.padding(paddingValues)
+                    isVisible = isVisible,
+                    primaryColor = energyGreen
                 )
             }
         }
@@ -112,57 +139,92 @@ fun EnergyTrackingScreen(
 @Composable
 private fun MainTrackingView(
     metrics: EnergyMetrics,
-    modifier: Modifier = Modifier
+    isVisible: Boolean,
+    primaryColor: Color
 ) {
     LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color(0xFF0F0F1E)),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text(
-                text = "Today's Activity",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-        }
-
-        item {
-            StepsCard(
-                stepsCount = metrics.stepsCount,
-                stepsGoal = metrics.stepsGoal
-            )
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(tween(500, delayMillis = 100)) + slideInVertically(
+                    initialOffsetY = { 30 },
+                    animationSpec = tween(500, delayMillis = 100, easing = EaseOutCubic)
+                )
             ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    DurationCard(
-                        minutes = metrics.durationMinutes,
-                        seconds = metrics.durationSeconds
-                    )
-                }
-                Box(modifier = Modifier.weight(1f)) {
-                    DistanceCard(distance = metrics.distanceKm)
+                Text(
+                    text = "Today's Activity",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+        }
+
+        item {
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(tween(500, delayMillis = 200)) + scaleIn(
+                    initialScale = 0.9f,
+                    animationSpec = tween(500, delayMillis = 200, easing = EaseOutCubic)
+                )
+            ) {
+                StepsCard(
+                    stepsCount = metrics.stepsCount,
+                    stepsGoal = metrics.stepsGoal,
+                    primaryColor = primaryColor
+                )
+            }
+        }
+
+        item {
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(tween(500, delayMillis = 300)) + slideInVertically(
+                    initialOffsetY = { 30 },
+                    animationSpec = tween(500, delayMillis = 300, easing = EaseOutCubic)
+                )
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        DurationCard(
+                            minutes = metrics.durationMinutes,
+                            seconds = metrics.durationSeconds
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        DistanceCard(distance = metrics.distanceKm)
+                    }
                 }
             }
         }
 
         item {
-            CaloriesCard(calories = metrics.caloriesKcal)
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(tween(500, delayMillis = 400)) + slideInVertically(
+                    initialOffsetY = { 30 },
+                    animationSpec = tween(500, delayMillis = 400, easing = EaseOutCubic)
+                )
+            ) {
+                CaloriesCard(
+                    calories = metrics.caloriesKcal,
+                    primaryColor = primaryColor
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun StepsCard(stepsCount: Int, stepsGoal: Int) {
+private fun StepsCard(stepsCount: Int, stepsGoal: Int, primaryColor: Color) {
     val progress = (stepsCount.toFloat() / stepsGoal.toFloat()).coerceIn(0f, 1f)
 
     val animatedProgress by animateFloatAsState(
@@ -174,53 +236,49 @@ private fun StepsCard(stepsCount: Int, stepsGoal: Int) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(200.dp),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF1A1A2E)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            .shadow(8.dp, RoundedCornerShape(24.dp)),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .background(
-                    brush = Brush.linearGradient(
+                    Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFF2ECC71).copy(alpha = 0.15f),
-                            Color(0xFF27AE60).copy(alpha = 0.05f)
+                            primaryColor.copy(alpha = 0.1f),
+                            primaryColor.copy(alpha = 0.02f)
                         )
                     )
                 )
+                .padding(24.dp)
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF2ECC71).copy(alpha = 0.2f)),
+                                .background(primaryColor.copy(alpha = 0.15f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.DirectionsRun,
                                 contentDescription = null,
-                                tint = Color(0xFF2ECC71),
-                                modifier = Modifier.size(26.dp)
+                                tint = primaryColor,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Steps Count",
+                            text = "Steps",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color.White.copy(alpha = 0.7f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                         )
                     }
 
@@ -230,23 +288,22 @@ private fun StepsCard(stepsCount: Int, stepsGoal: Int) {
                         text = "$stepsCount",
                         fontSize = 48.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF2ECC71)
+                        color = primaryColor
                     )
 
                     Text(
-                        text = "/ $stepsGoal steps",
-                        fontSize = 16.sp,
-                        color = Color.White.copy(alpha = 0.5f),
+                        text = "/ $stepsGoal goal",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                         fontWeight = FontWeight.Medium
                     )
                 }
 
-                CircularProgressWithDots(
+                CircularProgressIndicator(
                     progress = animatedProgress,
-                    size = 120.dp,
-                    strokeWidth = 12.dp,
-                    color = Color(0xFF2ECC71),
-                    trackColor = Color(0xFF2ECC71).copy(alpha = 0.15f)
+                    size = 100.dp,
+                    strokeWidth = 10.dp,
+                    color = primaryColor
                 )
             }
         }
@@ -255,65 +312,50 @@ private fun StepsCard(stepsCount: Int, stepsGoal: Int) {
 
 @Composable
 private fun DurationCard(minutes: Int, seconds: Int) {
+    val durationColor = Color(0xFF5C6BC0)
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(160.dp),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF1A1A2E)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            .shadow(6.dp, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFF3498DB).copy(alpha = 0.15f),
-                            Color(0xFF2980B9).copy(alpha = 0.05f)
-                        )
-                    )
-                )
+                .fillMaxWidth()
+                .padding(16.dp)
         ) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(durationColor.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF3498DB).copy(alpha = 0.2f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Timer,
-                        contentDescription = null,
-                        tint = Color(0xFF3498DB),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-
-                Column {
-                    Text(
-                        text = "Duration",
-                        fontSize = 13.sp,
-                        color = Color.White.copy(alpha = 0.6f),
-                        fontWeight = FontWeight.Medium
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "${minutes}m ${seconds}s",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF3498DB)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Timer,
+                    contentDescription = null,
+                    tint = durationColor,
+                    modifier = Modifier.size(22.dp)
+                )
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Duration",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "${minutes}m ${seconds}s",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = durationColor
+            )
         }
     }
 }
@@ -321,122 +363,104 @@ private fun DurationCard(minutes: Int, seconds: Int) {
 @SuppressLint("DefaultLocale")
 @Composable
 private fun DistanceCard(distance: Float) {
+    val distanceColor = Color(0xFFFF9800)
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(160.dp),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF1A1A2E)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            .shadow(6.dp, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFFF39C12).copy(alpha = 0.15f),
-                            Color(0xFFE67E22).copy(alpha = 0.05f)
-                        )
-                    )
-                )
+                .fillMaxWidth()
+                .padding(16.dp)
         ) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(distanceColor.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFF39C12).copy(alpha = 0.2f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.SocialDistance,
-                        contentDescription = null,
-                        tint = Color(0xFFF39C12),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-
-                Column {
-                    Text(
-                        text = "Distance",
-                        fontSize = 13.sp,
-                        color = Color.White.copy(alpha = 0.6f),
-                        fontWeight = FontWeight.Medium
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = String.format("%.2f km", distance),
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFF39C12)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Place,
+                    contentDescription = null,
+                    tint = distanceColor,
+                    modifier = Modifier.size(22.dp)
+                )
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Distance",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = String.format("%.2f km", distance),
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = distanceColor
+            )
         }
     }
 }
 
 @Composable
-private fun CaloriesCard(calories: Int) {
+private fun CaloriesCard(calories: Int, primaryColor: Color) {
+    val caloriesColor = Color(0xFFEF5350)
     val maxCalories = 500
     val progress = (calories.toFloat() / maxCalories).coerceIn(0f, 1f)
 
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
-        animationSpec = tween(1200, delayMillis = 450, easing = FastOutSlowInEasing),
+        animationSpec = tween(1200, delayMillis = 300, easing = FastOutSlowInEasing),
         label = "calories_progress"
     )
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(180.dp),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF1A1A2E)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            .shadow(8.dp, RoundedCornerShape(24.dp)),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .background(
-                    brush = Brush.linearGradient(
+                    Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFFE74C3C).copy(alpha = 0.15f),
-                            Color(0xFFC0392B).copy(alpha = 0.05f)
+                            caloriesColor.copy(alpha = 0.08f),
+                            caloriesColor.copy(alpha = 0.02f)
                         )
                     )
                 )
+                .padding(24.dp)
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFE74C3C).copy(alpha = 0.2f)),
+                                .background(caloriesColor.copy(alpha = 0.15f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.LocalFireDepartment,
                                 contentDescription = null,
-                                tint = Color(0xFFE74C3C),
-                                modifier = Modifier.size(26.dp)
+                                tint = caloriesColor,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
@@ -444,33 +468,32 @@ private fun CaloriesCard(calories: Int) {
                             text = "Calories Burned",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color.White.copy(alpha = 0.7f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                         )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Text(
-                        text = "${calories}",
+                        text = "$calories",
                         fontSize = 44.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFE74C3C)
+                        color = caloriesColor
                     )
 
                     Text(
-                        text = "KCal",
-                        fontSize = 16.sp,
-                        color = Color.White.copy(alpha = 0.5f),
+                        text = "kcal",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                         fontWeight = FontWeight.Medium
                     )
                 }
 
-                CircularProgressWithDots(
+                CircularProgressIndicator(
                     progress = animatedProgress,
-                    size = 110.dp,
-                    strokeWidth = 11.dp,
-                    color = Color(0xFFE74C3C),
-                    trackColor = Color(0xFFE74C3C).copy(alpha = 0.15f)
+                    size = 90.dp,
+                    strokeWidth = 9.dp,
+                    color = caloriesColor
                 )
             }
         }
@@ -478,12 +501,11 @@ private fun CaloriesCard(calories: Int) {
 }
 
 @Composable
-private fun CircularProgressWithDots(
+private fun CircularProgressIndicator(
     progress: Float,
     size: Dp,
     strokeWidth: Dp,
-    color: Color,
-    trackColor: Color
+    color: Color
 ) {
     Box(
         modifier = Modifier.size(size),
@@ -495,7 +517,7 @@ private fun CircularProgressWithDots(
             val center = Offset(canvasSize / 2, canvasSize / 2)
 
             drawCircle(
-                color = trackColor,
+                color = color.copy(alpha = 0.15f),
                 radius = radius,
                 center = center,
                 style = Stroke(width = strokeWidth.toPx())
@@ -507,7 +529,10 @@ private fun CircularProgressWithDots(
                 sweepAngle = 360f * progress,
                 useCenter = false,
                 topLeft = Offset(strokeWidth.toPx() / 2, strokeWidth.toPx() / 2),
-                size = androidx.compose.ui.geometry.Size(canvasSize - strokeWidth.toPx(), canvasSize - strokeWidth.toPx()),
+                size = androidx.compose.ui.geometry.Size(
+                    canvasSize - strokeWidth.toPx(),
+                    canvasSize - strokeWidth.toPx()
+                ),
                 style = Stroke(
                     width = strokeWidth.toPx(),
                     cap = StrokeCap.Round
@@ -526,41 +551,51 @@ private fun CircularProgressWithDots(
             )
         }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "${(progress * 100).toInt()}%",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = color
-            )
-        }
+        Text(
+            text = "${(progress * 100).toInt()}%",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = color
+        )
     }
 }
 
 @Composable
 private fun HistoryView(
     history: List<EnergyHistory>,
-    modifier: Modifier = Modifier
+    isVisible: Boolean,
+    primaryColor: Color
 ) {
     LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color(0xFF0F0F1E)),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text(
-                text = "Activity History",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(tween(500, delayMillis = 100))
+            ) {
+                Text(
+                    text = "Activity History",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
         }
 
-        items(history) { item ->
-            HistoryCard(historyItem = item)
+        itemsIndexed(history) { index, item ->
+            AnimatedVisibility(
+                visible = isVisible,
+                enter = fadeIn(tween(400, delayMillis = 150 + (index * 50))) + slideInVertically(
+                    initialOffsetY = { 20 },
+                    animationSpec = tween(400, delayMillis = 150 + (index * 50), easing = EaseOutCubic)
+                )
+            ) {
+                HistoryCard(historyItem = item, primaryColor = primaryColor)
+            }
         }
     }
 }
@@ -568,29 +603,29 @@ private fun HistoryView(
 @SuppressLint("DefaultLocale")
 @Composable
 private fun HistoryCard(
-    historyItem: EnergyHistory
+    historyItem: EnergyHistory,
+    primaryColor: Color
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF1A1A2E)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(4.dp, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp)
+                .padding(16.dp)
         ) {
             Text(
                 text = historyItem.date,
-                fontSize = 18.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = MaterialTheme.colorScheme.onSurface
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -600,25 +635,25 @@ private fun HistoryCard(
                     icon = Icons.AutoMirrored.Filled.DirectionsRun,
                     value = "${historyItem.metrics.stepsCount}",
                     label = "steps",
-                    color = Color(0xFF2ECC71)
+                    color = primaryColor
                 )
                 HistoryMetricItem(
                     icon = Icons.Default.Timer,
                     value = "${historyItem.metrics.durationMinutes}m",
                     label = "time",
-                    color = Color(0xFF3498DB)
+                    color = Color(0xFF5C6BC0)
                 )
                 HistoryMetricItem(
-                    icon = Icons.Default.SocialDistance,
+                    icon = Icons.Default.Place,
                     value = String.format("%.1f", historyItem.metrics.distanceKm),
                     label = "km",
-                    color = Color(0xFFF39C12)
+                    color = Color(0xFFFF9800)
                 )
                 HistoryMetricItem(
                     icon = Icons.Default.LocalFireDepartment,
                     value = "${historyItem.metrics.caloriesKcal}",
                     label = "kcal",
-                    color = Color(0xFFE74C3C)
+                    color = Color(0xFFEF5350)
                 )
             }
         }
@@ -637,7 +672,7 @@ private fun HistoryMetricItem(
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(36.dp)
                 .clip(CircleShape)
                 .background(color.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
@@ -646,20 +681,20 @@ private fun HistoryMetricItem(
                 imageVector = icon,
                 contentDescription = label,
                 tint = color,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = value,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            color = Color.White
+            color = MaterialTheme.colorScheme.onSurface
         )
         Text(
             text = label,
-            fontSize = 11.sp,
-            color = Color.White.copy(alpha = 0.5f)
+            fontSize = 10.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
         )
     }
 }

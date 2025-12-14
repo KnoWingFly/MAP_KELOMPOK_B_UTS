@@ -608,23 +608,15 @@ private fun ScheduleCard(
                         Box(
                             modifier = Modifier
                                 .size(52.dp)
-                                .shadow(6.dp, RoundedCornerShape(16.dp))
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(
-                                            primaryColor.copy(alpha = 0.2f),
-                                            primaryColor.copy(alpha = 0.1f)
-                                        )
-                                    )
-                                ),
+                                .background(primaryColor.copy(alpha = 0.15f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Bedtime,
                                 contentDescription = null,
                                 tint = primaryColor,
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(26.dp)
                             )
                         }
 

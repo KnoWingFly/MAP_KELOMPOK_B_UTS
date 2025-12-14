@@ -73,18 +73,6 @@ fun WellnessScreen(
                         animationSpec = tween(500, delayMillis = 100, easing = EaseOutCubic)
                     )
                 ) {
-                    WellnessSummaryCard(goals = wellnessGoals)
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                AnimatedVisibility(
-                    visible = isVisible,
-                    enter = fadeIn(animationSpec = tween(500, delayMillis = 200)) + slideInVertically(
-                        initialOffsetY = { 50 },
-                        animationSpec = tween(500, delayMillis = 200, easing = EaseOutCubic)
-                    )
-                ) {
                     Text(
                         text = "Your Goals",
                         fontSize = 20.sp,
@@ -92,6 +80,8 @@ fun WellnessScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 }
+
+                Spacer(modifier = Modifier.height(8.dp))
 
                 WellnessGoalsList(
                     goals = wellnessGoals,

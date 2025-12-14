@@ -443,6 +443,7 @@ fun MainMenuContent(
                             context,
                             com.example.map_kelompok_b_uts.ui.profile.EditHealthProfileActivity::class.java
                         )
+                        intent.putExtra("isDarkMode", isDarkMode)
                         launcher.launch(intent)
                     }
                 )
