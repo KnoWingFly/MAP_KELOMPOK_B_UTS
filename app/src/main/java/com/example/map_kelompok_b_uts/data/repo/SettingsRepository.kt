@@ -15,7 +15,8 @@ data class AppSettings(
     val sleepRemindersEnabled: Boolean = true,  
     val hydrationRemindersEnabled: Boolean = true,
     val dailyStepGoal: Int = 10000,
-    val dailyWaterGoal: Int = 8
+    val dailyWaterGoal: Int = 8,
+    val isDarkMode: Boolean? = null  // null means follow system
 )
 
 class SettingsRepository(context: Context) {
@@ -44,7 +45,8 @@ class SettingsRepository(context: Context) {
                     sleepRemindersEnabled = snapshot.getBoolean("sleepRemindersEnabled") ?: true,
                     hydrationRemindersEnabled = snapshot.getBoolean("hydrationRemindersEnabled") ?: true,
                     dailyStepGoal = snapshot.getLong("dailyStepGoal")?.toInt() ?: 10000,
-                    dailyWaterGoal = snapshot.getLong("dailyWaterGoal")?.toInt() ?: 8
+                    dailyWaterGoal = snapshot.getLong("dailyWaterGoal")?.toInt() ?: 8,
+                    isDarkMode = if (snapshot.contains("isDarkMode")) snapshot.getBoolean("isDarkMode") else null
                 )
             } else {
                 AppSettings()
@@ -63,7 +65,8 @@ class SettingsRepository(context: Context) {
                     sleepRemindersEnabled = snapshot.getBoolean("sleepRemindersEnabled") ?: true,
                     hydrationRemindersEnabled = snapshot.getBoolean("hydrationRemindersEnabled") ?: true,
                     dailyStepGoal = snapshot.getLong("dailyStepGoal")?.toInt() ?: 10000,
-                    dailyWaterGoal = snapshot.getLong("dailyWaterGoal")?.toInt() ?: 8
+                    dailyWaterGoal = snapshot.getLong("dailyWaterGoal")?.toInt() ?: 8,
+                    isDarkMode = if (snapshot.contains("isDarkMode")) snapshot.getBoolean("isDarkMode") else null
                 )
             } else {
                 AppSettings()
@@ -95,6 +98,11 @@ class SettingsRepository(context: Context) {
         saveSettings()
     }
 
+    suspend fun setDarkMode(isDarkMode: Boolean?) {
+        _settings.value = _settings.value.copy(isDarkMode = isDarkMode)
+        saveSettings()
+    }
+
     suspend fun resetToDefaults() {
         _settings.value = AppSettings()
         saveSettings()
@@ -102,11 +110,12 @@ class SettingsRepository(context: Context) {
 
     private suspend fun saveSettings() {
         try {
-            val data = hashMapOf(
+            val data = hashMapOf<String, Any?>(
                 "sleepRemindersEnabled" to _settings.value.sleepRemindersEnabled,
                 "hydrationRemindersEnabled" to _settings.value.hydrationRemindersEnabled,
                 "dailyStepGoal" to _settings.value.dailyStepGoal,
-                "dailyWaterGoal" to _settings.value.dailyWaterGoal
+                "dailyWaterGoal" to _settings.value.dailyWaterGoal,
+                "isDarkMode" to _settings.value.isDarkMode
             )
 
             getSettingsRef()?.set(data)?.await()

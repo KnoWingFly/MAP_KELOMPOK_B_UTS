@@ -37,6 +37,8 @@ import com.example.map_kelompok_b_uts.services.StepCounterService
 import com.example.map_kelompok_b_uts.utils.PermissionHandler
 import com.jakewharton.threetenabp.AndroidThreeTen
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.dp
 
 class MainMenuActivity : ComponentActivity() {
@@ -56,8 +58,11 @@ class MainMenuActivity : ComponentActivity() {
         requestPermissionsAndStartService()
 
         setContent {
-            var userSelectedDarkMode by remember { mutableStateOf<Boolean?>(null) }
-            val isDarkMode = userSelectedDarkMode ?: isSystemInDarkTheme()
+            val settingsRepository = remember { com.example.map_kelompok_b_uts.data.repo.SettingsRepository.getInstance(this) }
+            val settings by settingsRepository.settings.collectAsStateWithLifecycle()
+            val systemDarkTheme = isSystemInDarkTheme()
+            val isDarkMode = settings.isDarkMode ?: systemDarkTheme
+            val scope = rememberCoroutineScope()
 
             MAPUTSTheme(darkTheme = isDarkMode) {
                 Surface(
@@ -177,7 +182,9 @@ class MainMenuActivity : ComponentActivity() {
                                         MainMenuContent(
                                             isDarkMode = isDarkMode,
                                             onDarkModeChange = { userChoice ->
-                                                userSelectedDarkMode = userChoice
+                                                scope.launch {
+                                                    settingsRepository.setDarkMode(userChoice)
+                                                }
                                             },
                                             onSignOut = {
                                                 authViewModel.signOut()
