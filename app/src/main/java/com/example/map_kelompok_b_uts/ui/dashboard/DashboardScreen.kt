@@ -433,15 +433,15 @@ private fun MentalHealthScoreCard(
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.05f,
+    val infiniteTransition = rememberInfiniteTransition(label = "glow")
+    val glowAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.6f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = EaseInOutCubic),
+            animation = tween(2000, easing = EaseInOutCubic),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "scale"
+        label = "glowAlpha"
     )
 
     Card(
@@ -465,41 +465,56 @@ private fun MentalHealthScoreCard(
                     )
                 )
         ) {
-            Row(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 20.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = greeting,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "How are you feeling today?",
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Box(modifier = Modifier.scale(pulseScale)) {
+                val isCompact = maxWidth < 360.dp
+                val indicatorSize = if (isCompact) 44.dp else 56.dp
+                val indicatorSpacing = if (isCompact) 8.dp else 20.dp
+                val textSize = if (isCompact) 16.sp else 20.sp
+                val subtextSize = if (isCompact) 11.sp else 14.sp
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(if (isCompact) 4.dp else 8.dp)
+                    ) {
+                        Text(
+                            text = greeting,
+                            fontSize = textSize,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "How are you feeling today?",
+                            fontSize = subtextSize,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(indicatorSpacing)) {
                         CircularProgressIndicator(
                             icon = Icons.Default.Bedtime,
                             progress = animatedProgress1.value,
                             label = "$sleepScore",
-                            color = Color(0xFF9575CD)
+                            color = Color(0xFF9575CD),
+                            glowAlpha = glowAlpha,
+                            size = indicatorSize
+                        )
+                        CircularProgressIndicator(
+                            icon = Icons.Default.WaterDrop,
+                            progress = animatedProgress2.value,
+                            label = "$hydrationPercentage%",
+                            color = Color(0xFF4FC3F7),
+                            glowAlpha = glowAlpha,
+                            size = indicatorSize
                         )
                     }
-                    CircularProgressIndicator(
-                        icon = Icons.Default.WaterDrop,
-                        progress = animatedProgress2.value,
-                        label = "$hydrationPercentage%",
-                        color = Color(0xFF4FC3F7)
-                    )
                 }
             }
         }
@@ -511,20 +526,27 @@ private fun CircularProgressIndicator(
     icon: ImageVector,
     progress: Float,
     label: String,
-    color: Color
+    color: Color,
+    glowAlpha: Float = 1f,
+    size: androidx.compose.ui.unit.Dp = 56.dp
 ) {
+    val iconSize = (size.value * 0.46f).dp
+    val strokeWidth = (size.value * 0.09f).dp
+    val labelSize = if (size < 52.dp) 11.sp else 13.sp
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(56.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size)) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(size)
+                    .graphicsLayer { alpha = glowAlpha }
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                color.copy(alpha = 0.15f),
+                                color.copy(alpha = 0.2f),
                                 Color.Transparent
                             )
                         ),
@@ -535,19 +557,19 @@ private fun CircularProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxSize(),
                 color = color,
-                strokeWidth = 5.dp,
+                strokeWidth = strokeWidth,
                 trackColor = color.copy(alpha = 0.15f),
             )
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = color,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(iconSize)
             )
         }
         Text(
             text = label,
-            fontSize = 13.sp,
+            fontSize = labelSize,
             fontWeight = FontWeight.Bold,
             color = color
         )
