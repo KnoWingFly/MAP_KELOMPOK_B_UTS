@@ -114,7 +114,6 @@ private fun WellnessHeader() {
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .shadow(8.dp, CircleShape)
                 .clip(CircleShape)
                 .background(
                     Brush.linearGradient(
@@ -191,11 +190,13 @@ private fun WellnessSummaryCard(goals: List<WellnessGoal>) {
     )
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(12.dp, RoundedCornerShape(24.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            Color(0xFF9575CD).copy(alpha = 0.15f)
+        )
     ) {
         Box(
             modifier = Modifier
@@ -453,16 +454,8 @@ private fun WellnessIconContainer(iconType: WellnessIconType) {
     Box(
         modifier = Modifier
             .size(60.dp)
-            .shadow(4.dp, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        color.copy(alpha = 0.2f),
-                        color.copy(alpha = 0.1f)
-                    )
-                )
-            ),
+            .background(color.copy(alpha = 0.15f)),
         contentAlignment = Alignment.Center
     ) {
         Icon(

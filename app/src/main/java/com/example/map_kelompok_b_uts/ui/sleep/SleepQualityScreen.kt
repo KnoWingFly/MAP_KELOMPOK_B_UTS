@@ -63,7 +63,7 @@ fun SleepQualityScreen(
     val secondaryColor = waveColors.second
     val isDarkMode = isSystemInDarkTheme()
 
-    val contentColorOnWave = if (isDarkMode) Color.White else Color.White
+    val contentColorOnWave = MaterialTheme.colorScheme.onBackground
 
     var isVisible by remember { mutableStateOf(false) }
     var rippleIntensity by remember { mutableFloatStateOf(0f) }
@@ -120,17 +120,7 @@ fun SleepQualityScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            primaryColor.copy(alpha = 0.9f),
-                                            primaryColor.copy(alpha = 0.6f),
-                                            Color.Transparent
-                                        )
-                                    )
-                                )
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
@@ -412,16 +402,8 @@ private fun SleepScoreDisplay(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
-            .shadow(16.dp, RoundedCornerShape(28.dp))
             .clip(RoundedCornerShape(28.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.25f),
-                        Color.White.copy(alpha = 0.15f)
-                    )
-                )
-            )
+            .background(Color.Transparent)
             .padding(vertical = 28.dp, horizontal = 20.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -514,11 +496,13 @@ private fun SleepOverviewCard(
     }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(10.dp, RoundedCornerShape(24.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            statusColor.copy(alpha = 0.2f)
+        )
     ) {
         Box(
             modifier = Modifier
@@ -692,11 +676,13 @@ private fun WeeklySleepChart(
     )
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(10.dp, RoundedCornerShape(24.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            primaryColor.copy(alpha = 0.2f)
+        )
     ) {
         Box(
             modifier = Modifier

@@ -350,7 +350,9 @@ private fun DateSelectorSection(
                 .plusWeeks(weekOffset)
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 for (i in 0 until 7) {
@@ -488,7 +490,7 @@ private fun ScheduleList(
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(bottom = 100.dp)
+        contentPadding = PaddingValues(top = 8.dp, bottom = 100.dp)
     ) {
         items(schedules, key = { it.id }) { schedule ->
             val scheduleHistory = sleepHistory.filter { it.scheduleId == schedule.id }
@@ -560,8 +562,8 @@ private fun ScheduleCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .shadow(4.dp, RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.error, RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.error)
                     .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
@@ -576,11 +578,13 @@ private fun ScheduleCard(
         enableDismissFromStartToEnd = false
     ) {
         Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .shadow(8.dp, RoundedCornerShape(20.dp)),
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                primaryColor.copy(alpha = 0.2f)
+            )
         ) {
             Box(
                 modifier = Modifier
@@ -703,8 +707,7 @@ private fun ScheduleCard(
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = primaryColor
                                 ),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                                modifier = Modifier.shadow(4.dp, RoundedCornerShape(14.dp))
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                             ) {
                                 Text(
                                     text = "Result",
@@ -721,8 +724,7 @@ private fun ScheduleCard(
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = primaryColor
                                 ),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                                modifier = Modifier.shadow(4.dp, RoundedCornerShape(14.dp))
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.PlayArrow,
