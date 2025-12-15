@@ -101,11 +101,13 @@ private fun DetectionResultScreenContent(
                 )
             ) {
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .shadow(12.dp, RoundedCornerShape(24.dp)),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
+                    )
                 ) {
                     AsyncImage(
                         model = imageUri,
@@ -178,7 +180,6 @@ private fun ResultHeader(onClose: () -> Unit) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .shadow(6.dp, CircleShape)
                     .clip(CircleShape)
                     .background(
                         Brush.linearGradient(
@@ -272,11 +273,13 @@ private fun ProcessingIndicator(progress: Float) {
     )
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(12.dp, RoundedCornerShape(24.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            PurpleAccent.copy(alpha = 0.15f)
+        )
     ) {
         Box(
             modifier = Modifier
@@ -462,11 +465,13 @@ private fun DetectionResults(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .shadow(12.dp, RoundedCornerShape(24.dp)),
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                resultColor.copy(alpha = 0.2f)
+            )
         ) {
             Box(
                 modifier = Modifier
@@ -656,11 +661,13 @@ private fun DetectionResults(
 
         if (detectionItem.result.lowercase() == "depression") {
             Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .shadow(6.dp, RoundedCornerShape(20.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = ErrorRed.copy(alpha = 0.1f))
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    ErrorRed.copy(alpha = 0.3f)
+                )
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),

@@ -120,7 +120,7 @@ fun FaceDetectionScreen(
                 imageUri = state.imageUri
                 detectionItem = null
             } else {
-                imageUri = (state as DetectionState.Result).item.imageUri
+                imageUri = (state as DetectionState.Result).item.localUri ?: (state.item.imageUrl.takeIf { it.isNotEmpty() }?.let { android.net.Uri.parse(it) } ?: android.net.Uri.EMPTY)
                 detectionItem = state.item
             }
 
@@ -152,6 +152,7 @@ fun FaceDetectionScreen(
                     onGalleryClick = { galleryLauncher.launch("image/*") },
                     onClearHistory = { viewModel.clearHistory() },
                     onDeleteItem = { itemId -> viewModel.deleteHistoryItem(itemId) },
+                    onViewItem = { item -> viewModel.viewHistoryItem(item) },
                     onShowInfo = { viewModel.showInfoDialog() },
                     onDismissInfo = { viewModel.hideInfoDialog() },
                     onThresholdChange = { viewModel.updateThreshold(it) }
@@ -252,6 +253,7 @@ private fun FaceDetectionScreenContent(
     onGalleryClick: () -> Unit,
     onClearHistory: () -> Unit,
     onDeleteItem: (String) -> Unit,
+    onViewItem: (DetectionHistoryItem) -> Unit,
     onShowInfo: () -> Unit,
     onDismissInfo: () -> Unit,
     onThresholdChange: (Float) -> Unit
@@ -364,6 +366,7 @@ private fun FaceDetectionScreenContent(
                     ) {
                         HistoryCard(
                             item = item,
+                            onClick = { onViewItem(item) },
                             onDelete = { onDeleteItem(item.id) }
                         )
                     }
@@ -415,7 +418,6 @@ private fun ScreenHeader(onShowInfo: () -> Unit) {
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .shadow(8.dp, CircleShape)
                     .clip(CircleShape)
                     .background(
                         Brush.linearGradient(
@@ -509,11 +511,13 @@ private fun InstructionCard(onCameraClick: () -> Unit, onGalleryClick: () -> Uni
     )
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(12.dp, RoundedCornerShape(24.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            PurpleAccent.copy(alpha = 0.15f)
+        )
     ) {
         Box(
             modifier = Modifier
@@ -649,11 +653,13 @@ private fun SensitivityCard(
     onThresholdChange: (Float) -> Unit
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(8.dp, RoundedCornerShape(20.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
+        )
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
@@ -750,11 +756,13 @@ private fun FeaturesCard() {
     )
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(8.dp, RoundedCornerShape(20.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
+        )
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(
@@ -824,7 +832,7 @@ private fun FeatureItem(icon: ImageVector, text: String, color: Color) {
 }
 
 @Composable
-private fun HistoryCard(item: DetectionHistoryItem, onDelete: () -> Unit) {
+private fun HistoryCard(item: DetectionHistoryItem, onClick: () -> Unit, onDelete: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -843,9 +851,17 @@ private fun HistoryCard(item: DetectionHistoryItem, onDelete: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .scale(scale)
-            .shadow(8.dp, RoundedCornerShape(20.dp)),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            resultColor.copy(alpha = 0.2f)
+        )
     ) {
         Box(
             modifier = Modifier
@@ -885,15 +901,40 @@ private fun HistoryCard(item: DetectionHistoryItem, onDelete: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(80.dp)
-                        .shadow(4.dp, RoundedCornerShape(16.dp))
                         .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
-                    AsyncImage(
-                        model = item.imageUri,
-                        contentDescription = "Detection thumbnail",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
+                    if (item.localUri != null) {
+                        AsyncImage(
+                            model = item.localUri,
+                            contentDescription = "Detection thumbnail",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ImageNotSupported,
+                                    contentDescription = "No image",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    "No image",
+                                    fontSize = 9.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                )
+                            }
+                        }
+                    }
                 }
                 Column(
                     Modifier.weight(1f),
@@ -997,11 +1038,13 @@ private fun EmptyHistoryCard() {
     )
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(6.dp, RoundedCornerShape(20.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
+        )
     ) {
         Column(
             modifier = Modifier

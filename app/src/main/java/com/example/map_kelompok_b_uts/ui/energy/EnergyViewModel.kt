@@ -72,7 +72,9 @@ class EnergyViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun updateStepsGoal(goal: Int) {
-        settingsRepository.setDailyStepGoal(goal)
+        viewModelScope.launch {
+            settingsRepository.setDailyStepGoal(goal)
+        }
     }
 
     fun toggleNotification(enabled: Boolean) {

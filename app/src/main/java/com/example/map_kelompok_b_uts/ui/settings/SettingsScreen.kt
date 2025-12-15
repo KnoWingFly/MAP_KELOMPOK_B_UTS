@@ -30,12 +30,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.map_kelompok_b_uts.data.repo.SettingsRepository
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
     onBackClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val settingsRepository = remember { SettingsRepository.getInstance(context) }
     val settings by settingsRepository.settings.collectAsState()
 
@@ -134,7 +136,7 @@ fun SettingsScreen(
                             title = "Sleep Reminders",
                             description = "Get bedtime and wake-up notifications",
                             checked = settings.sleepRemindersEnabled,
-                            onCheckedChange = { settingsRepository.setSleepReminders(it) }
+                            onCheckedChange = { scope.launch { settingsRepository.setSleepReminders(it) } }
                         )
 
                         HorizontalDivider(
@@ -148,7 +150,7 @@ fun SettingsScreen(
                             title = "Hydration Reminders",
                             description = "Get water intake reminders",
                             checked = settings.hydrationRemindersEnabled,
-                            onCheckedChange = { settingsRepository.setHydrationReminders(it) }
+                            onCheckedChange = { scope.launch { settingsRepository.setHydrationReminders(it) } }
                         )
                     }
                 }
@@ -258,7 +260,7 @@ fun SettingsScreen(
             currentValue = settings.dailyStepGoal,
             suffix = "steps",
             onConfirm = { newGoal ->
-                settingsRepository.setDailyStepGoal(newGoal)
+                scope.launch { settingsRepository.setDailyStepGoal(newGoal) }
                 showStepGoalDialog = false
             },
             onDismiss = { showStepGoalDialog = false }
@@ -269,7 +271,7 @@ fun SettingsScreen(
         WaterGoalDialog(
             currentValue = settings.dailyWaterGoal,
             onConfirm = { newGoal ->
-                settingsRepository.setDailyWaterGoal(newGoal)
+                scope.launch { settingsRepository.setDailyWaterGoal(newGoal) }
                 showWaterGoalDialog = false
             },
             onDismiss = { showWaterGoalDialog = false }
@@ -312,7 +314,7 @@ fun SettingsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        settingsRepository.resetToDefaults()
+                        scope.launch { settingsRepository.resetToDefaults() }
                         showResetDialog = false
                         Toast.makeText(context, "Settings reset", Toast.LENGTH_SHORT).show()
                     }

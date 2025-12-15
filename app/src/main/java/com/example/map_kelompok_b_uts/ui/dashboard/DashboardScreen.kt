@@ -358,7 +358,6 @@ private fun DashboardHeader(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .shadow(8.dp, CircleShape)
                     .clip(CircleShape)
                     .background(
                         Brush.linearGradient(
@@ -446,11 +445,13 @@ private fun MentalHealthScoreCard(
     )
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(12.dp, RoundedCornerShape(24.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
+        )
     ) {
         Box(
             modifier = Modifier
@@ -575,11 +576,13 @@ private fun CalendarSection(
     )
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(8.dp, RoundedCornerShape(20.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
+        )
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -740,7 +743,7 @@ private fun CalendarSection(
             ) {
                 SleepLegendItem(color = Color(0xFF4CAF93), label = "Excellent")
                 SleepLegendItem(color = Color(0xFF81C784), label = "Good")
-                SleepLegendItem(color = Color(0xFFFFD54F), label = "Fair")
+                SleepLegendItem(color = Color(0xFFF9A825), label = "Fair")
                 SleepLegendItem(color = Color(0xFFE57373), label = "Poor")
             }
         }
@@ -928,28 +931,19 @@ private fun DepressionCheckCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .scale(cardScale)
-            .shadow(10.dp, RoundedCornerShape(24.dp)),
+            .scale(cardScale),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+        )
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.surface,
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                        )
-                    )
-                )
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
                             .size(40.dp)
@@ -1057,14 +1051,42 @@ private fun DepressionCheckCard(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                AsyncImage(
-                                    model = latestDetection.imageUri,
-                                    contentDescription = "Latest detection",
-                                    modifier = Modifier
-                                        .size(70.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
+                                if (latestDetection.localUri != null) {
+                                    AsyncImage(
+                                        model = latestDetection.localUri,
+                                        contentDescription = "Latest detection",
+                                        modifier = Modifier
+                                            .size(70.dp)
+                                            .clip(RoundedCornerShape(12.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(70.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.ImageNotSupported,
+                                                contentDescription = "No image",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                "No image",
+                                                fontSize = 8.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                            )
+                                        }
+                                    }
+                                }
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1110,7 +1132,6 @@ private fun DepressionCheckCard(
                         }
                     }
                 }
-            }
         }
     }
 }
@@ -1149,14 +1170,17 @@ private fun ActivityCard(
         modifier = Modifier
             .fillMaxWidth()
             .scale(scale)
-            .shadow(8.dp, RoundedCornerShape(20.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             ),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            activity.color.copy(alpha = 0.2f)
+        )
     ) {
         Box(
             modifier = Modifier
@@ -1484,8 +1508,8 @@ private fun getSleepColor(score: Int): Color {
     return when {
         score >= 85 -> Color(0xFF4CAF93)
         score >= 70 -> Color(0xFF81C784)
-        score >= 50 -> Color(0xFFFFD54F)
-        score >= 30 -> Color(0xFFFFB74D)
+        score >= 50 -> Color(0xFFF9A825) // Darker amber for better visibility in light mode
+        score >= 30 -> Color(0xFFFF8F00) // Darker orange
         else -> Color(0xFFE57373)
     }
 }

@@ -97,7 +97,7 @@ class FaceDetectionViewModel(application: Application) : AndroidViewModel(applic
                     val resultLabel = apiResponse.prediction.replaceFirstChar { it.uppercase() }
 
                     val detectionItem = DetectionHistoryItem(
-                        imageUri = imageUri,
+                        localUri = imageUri,
                         confidence = apiResponse.confidence,
                         result = resultLabel
                     )
@@ -160,6 +160,12 @@ class FaceDetectionViewModel(application: Application) : AndroidViewModel(applic
     fun deleteHistoryItem(itemId: String) {
         viewModelScope.launch {
             repository.deleteDetection(itemId)
+        }
+    }
+
+    fun viewHistoryItem(item: DetectionHistoryItem) {
+        _uiState.update {
+            it.copy(currentState = DetectionState.Result(item))
         }
     }
 }
