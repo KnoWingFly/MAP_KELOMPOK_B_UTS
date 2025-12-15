@@ -164,6 +164,12 @@ class HydrationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun updateWaterGoal(cups: Int) {
+        viewModelScope.launch {
+            settingsRepository.setDailyWaterGoal(cups)
+        }
+    }
+
     private fun updateNextReminderTime() {
         _nextReminderTime.value = notificationScheduler.getNextReminderTime(_reminderPreferences.value)
     }

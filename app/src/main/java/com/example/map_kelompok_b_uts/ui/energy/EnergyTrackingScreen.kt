@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +53,7 @@ fun EnergyTrackingScreen(
 
     var showHistory by remember { mutableStateOf(false) }
     var isVisible by remember { mutableStateOf(false) }
+    var showStepGoalDialog by remember { mutableStateOf(false) }
 
     val energyGreen = Color(0xFF4CAF93)
 
@@ -129,10 +132,22 @@ fun EnergyTrackingScreen(
                 MainTrackingView(
                     metrics = metrics,
                     isVisible = isVisible,
-                    primaryColor = energyGreen
+                    primaryColor = energyGreen,
+                    onEditStepGoal = { showStepGoalDialog = true }
                 )
             }
         }
+    }
+
+    if (showStepGoalDialog) {
+        StepGoalDialog(
+            currentValue = metrics.stepsGoal,
+            onConfirm = { newGoal ->
+                viewModel.updateStepsGoal(newGoal)
+                showStepGoalDialog = false
+            },
+            onDismiss = { showStepGoalDialog = false }
+        )
     }
 }
 
@@ -140,7 +155,8 @@ fun EnergyTrackingScreen(
 private fun MainTrackingView(
     metrics: EnergyMetrics,
     isVisible: Boolean,
-    primaryColor: Color
+    primaryColor: Color,
+    onEditStepGoal: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -176,7 +192,8 @@ private fun MainTrackingView(
                 StepsCard(
                     stepsCount = metrics.stepsCount,
                     stepsGoal = metrics.stepsGoal,
-                    primaryColor = primaryColor
+                    primaryColor = primaryColor,
+                    onEditGoal = onEditStepGoal
                 )
             }
         }
@@ -216,6 +233,7 @@ private fun MainTrackingView(
             ) {
                 CaloriesCard(
                     calories = metrics.caloriesKcal,
+                    stepsGoal = metrics.stepsGoal,
                     primaryColor = primaryColor
                 )
             }
@@ -224,7 +242,7 @@ private fun MainTrackingView(
 }
 
 @Composable
-private fun StepsCard(stepsCount: Int, stepsGoal: Int, primaryColor: Color) {
+private fun StepsCard(stepsCount: Int, stepsGoal: Int, primaryColor: Color, onEditGoal: () -> Unit) {
     val progress = (stepsCount.toFloat() / stepsGoal.toFloat()).coerceIn(0f, 1f)
 
     val animatedProgress by animateFloatAsState(
@@ -234,11 +252,13 @@ private fun StepsCard(stepsCount: Int, stepsGoal: Int, primaryColor: Color) {
     )
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(8.dp, RoundedCornerShape(24.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            primaryColor.copy(alpha = 0.15f)
+        )
     ) {
         Box(
             modifier = Modifier
@@ -258,28 +278,42 @@ private fun StepsCard(stepsCount: Int, stepsGoal: Int, primaryColor: Color) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(primaryColor.copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.DirectionsRun,
-                                contentDescription = null,
-                                tint = primaryColor,
-                                modifier = Modifier.size(24.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(primaryColor.copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.DirectionsRun,
+                                    contentDescription = null,
+                                    tint = primaryColor,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = "Steps",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                             )
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "Steps",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                        )
+                        IconButton(onClick = onEditGoal) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Edit Goal",
+                                tint = primaryColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -315,11 +349,13 @@ private fun DurationCard(minutes: Int, seconds: Int) {
     val durationColor = Color(0xFF5C6BC0)
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(6.dp, RoundedCornerShape(20.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            durationColor.copy(alpha = 0.15f)
+        )
     ) {
         Column(
             modifier = Modifier
@@ -366,11 +402,13 @@ private fun DistanceCard(distance: Float) {
     val distanceColor = Color(0xFFFF9800)
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(6.dp, RoundedCornerShape(20.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            distanceColor.copy(alpha = 0.15f)
+        )
     ) {
         Column(
             modifier = Modifier
@@ -412,10 +450,11 @@ private fun DistanceCard(distance: Float) {
 }
 
 @Composable
-private fun CaloriesCard(calories: Int, primaryColor: Color) {
+private fun CaloriesCard(calories: Int, stepsGoal: Int, primaryColor: Color) {
     val caloriesColor = Color(0xFFEF5350)
-    val maxCalories = 500
+    val maxCalories = (stepsGoal * 0.04).toInt().coerceAtLeast(100)
     val progress = (calories.toFloat() / maxCalories).coerceIn(0f, 1f)
+    val percentage = (progress * 100).toInt()
 
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
@@ -424,78 +463,112 @@ private fun CaloriesCard(calories: Int, primaryColor: Color) {
     )
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(8.dp, RoundedCornerShape(24.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            caloriesColor.copy(alpha = 0.15f)
+        )
     ) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            caloriesColor.copy(alpha = 0.08f),
-                            caloriesColor.copy(alpha = 0.02f)
-                        )
-                    )
-                )
-                .padding(24.dp)
+                .padding(20.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(caloriesColor.copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.LocalFireDepartment,
-                                contentDescription = null,
-                                tint = caloriesColor,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(caloriesColor.copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocalFireDepartment,
+                            contentDescription = null,
+                            tint = caloriesColor,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
                         Text(
                             text = "Calories Burned",
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Daily goal: $maxCalories kcal",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
+                }
+                
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(caloriesColor.copy(alpha = 0.15f))
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
                     Text(
-                        text = "$calories",
-                        fontSize = 44.sp,
+                        text = "$percentage%",
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = caloriesColor
                     )
+                }
+            }
 
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "$calories",
+                        fontSize = 40.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = caloriesColor
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "kcal",
-                        fontSize = 14.sp,
+                        fontSize = 16.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(bottom = 6.dp)
                     )
                 }
-
-                CircularProgressIndicator(
-                    progress = animatedProgress,
-                    size = 90.dp,
-                    strokeWidth = 9.dp,
-                    color = caloriesColor
+                Text(
+                    text = "/ $maxCalories",
+                    fontSize = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    fontWeight = FontWeight.Medium
                 )
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            LinearProgressIndicator(
+                progress = { animatedProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = caloriesColor,
+                trackColor = caloriesColor.copy(alpha = 0.15f),
+            )
         }
     }
 }
@@ -607,11 +680,13 @@ private fun HistoryCard(
     primaryColor: Color
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(4.dp, RoundedCornerShape(20.dp)),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            primaryColor.copy(alpha = 0.15f)
+        )
     ) {
         Column(
             modifier = Modifier
@@ -697,4 +772,104 @@ private fun HistoryMetricItem(
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
         )
     }
+}
+
+@Composable
+private fun StepGoalDialog(
+    currentValue: Int,
+    onConfirm: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var inputValue by remember { mutableStateOf(currentValue.toString()) }
+    val caloriesPreview = inputValue.toIntOrNull()?.let { (it * 0.04).toInt() } ?: 0
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { 
+            Text(
+                text = "Daily Step Goal",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = inputValue,
+                    onValueChange = { newValue ->
+                        if (newValue.isEmpty() || newValue.toIntOrNull() != null) {
+                            inputValue = newValue
+                        }
+                    },
+                    label = { Text("Steps") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFFEF5350).copy(alpha = 0.1f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.LocalFireDepartment,
+                                contentDescription = null,
+                                tint = Color(0xFFEF5350),
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Estimated calories:",
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                            )
+                        }
+                        Text(
+                            text = "$caloriesPreview kcal",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFEF5350)
+                        )
+                    }
+                }
+                
+                Spacer(modifier = Modifier.height(8.dp))
+                
+                Text(
+                    text = "Based on ~0.04 kcal per step",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    inputValue.toIntOrNull()?.let { onConfirm(it) }
+                },
+                enabled = inputValue.toIntOrNull() != null && inputValue.toInt() > 0,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF93))
+            ) {
+                Text("Save", color = Color.White)
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }

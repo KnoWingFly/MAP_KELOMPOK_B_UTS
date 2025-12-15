@@ -255,10 +255,8 @@ fun SettingsScreen(
     }
 
     if (showStepGoalDialog) {
-        GoalInputDialog(
-            title = "Daily Step Goal",
+        StepGoalDialog(
             currentValue = settings.dailyStepGoal,
-            suffix = "steps",
             onConfirm = { newGoal ->
                 scope.launch { settingsRepository.setDailyStepGoal(newGoal) }
                 showStepGoalDialog = false
@@ -515,6 +513,106 @@ private fun GoalInputDialog(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    inputValue.toIntOrNull()?.let { onConfirm(it) }
+                },
+                enabled = inputValue.toIntOrNull() != null && inputValue.toInt() > 0,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF93))
+            ) {
+                Text("Save", color = Color.White)
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun StepGoalDialog(
+    currentValue: Int,
+    onConfirm: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var inputValue by remember { mutableStateOf(currentValue.toString()) }
+    val caloriesPreview = inputValue.toIntOrNull()?.let { (it * 0.04).toInt() } ?: 0
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { 
+            Text(
+                text = "Daily Step Goal",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = inputValue,
+                    onValueChange = { newValue ->
+                        if (newValue.isEmpty() || newValue.toIntOrNull() != null) {
+                            inputValue = newValue
+                        }
+                    },
+                    label = { Text("Steps") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFFEF5350).copy(alpha = 0.1f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.LocalFireDepartment,
+                                contentDescription = null,
+                                tint = Color(0xFFEF5350),
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Estimated calories:",
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                            )
+                        }
+                        Text(
+                            text = "$caloriesPreview kcal",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFEF5350)
+                        )
+                    }
+                }
+                
+                Spacer(modifier = Modifier.height(8.dp))
+                
+                Text(
+                    text = "Based on ~0.04 kcal per step",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                )
+            }
         },
         confirmButton = {
             Button(

@@ -5,6 +5,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -30,6 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.map_kelompok_b_uts.data.model.HourlyIntake
 import kotlinx.coroutines.delay
@@ -52,6 +55,7 @@ fun HydrationDetailScreen(
     val nextReminderTime by viewModel.nextReminderTime.collectAsState()
 
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var showWaterGoalDialog by remember { mutableStateOf(false) }
 
     val hydrationBlue = Color(0xFF4FC3F7)
     val lightBlue = Color(0xFF81D4FA)
@@ -186,9 +190,10 @@ fun HydrationDetailScreen(
                 ) {
                     TodayProgressCard(
                         currentCups = currentCups,
-                        targetCups = 8f,
+                        targetCups = hydrationData.targetCups,
                         nextReminderTime = nextReminderTime,
-                        primaryColor = hydrationBlue
+                        primaryColor = hydrationBlue,
+                        onEditGoal = { showWaterGoalDialog = true }
                     )
                 }
 
@@ -209,6 +214,17 @@ fun HydrationDetailScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }
+    }
+
+    if (showWaterGoalDialog) {
+        WaterGoalDialog(
+            currentValue = hydrationData.targetCups.toInt(),
+            onConfirm = { newGoal ->
+                viewModel.updateWaterGoal(newGoal)
+                showWaterGoalDialog = false
+            },
+            onDismiss = { showWaterGoalDialog = false }
+        )
     }
 }
 
@@ -580,7 +596,8 @@ private fun TodayProgressCard(
     currentCups: Float,
     targetCups: Float,
     nextReminderTime: String,
-    primaryColor: Color
+    primaryColor: Color,
+    onEditGoal: () -> Unit
 ) {
     val progress = (currentCups / targetCups).coerceIn(0f, 1f)
 
@@ -665,6 +682,19 @@ private fun TodayProgressCard(
                         }
                     }
 
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        IconButton(onClick = onEditGoal) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Edit Goal",
+                                tint = primaryColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
@@ -690,8 +720,9 @@ private fun TodayProgressCard(
                         }
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1012,4 +1043,113 @@ private fun HourlyBreakdownCard(
             }
         }
     }
+}
+
+@Composable
+private fun WaterGoalDialog(
+    currentValue: Int,
+    onConfirm: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var inputValue by remember { mutableStateOf(currentValue.toString()) }
+    val waterBlue = Color(0xFF4FC3F7)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Daily Water Goal", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = inputValue,
+                    onValueChange = { newValue ->
+                        if (newValue.isEmpty() || newValue.toIntOrNull() != null) {
+                            inputValue = newValue
+                        }
+                    },
+                    label = { Text("Cups (250ml each)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = waterBlue.copy(alpha = 0.1f))
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = "Recommended Daily Intake",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = waterBlue
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { inputValue = "15" }
+                                    .padding(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Male,
+                                    contentDescription = null,
+                                    tint = Color(0xFF5C6BC0),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Men: 15 cups",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { inputValue = "11" }
+                                    .padding(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Female,
+                                    contentDescription = null,
+                                    tint = Color(0xFFE91E63),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Women: 11 cups",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    inputValue.toIntOrNull()?.let { onConfirm(it) }
+                },
+                enabled = inputValue.toIntOrNull() != null && inputValue.toInt() > 0,
+                colors = ButtonDefaults.buttonColors(containerColor = waterBlue)
+            ) {
+                Text("Save", color = Color.White)
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }
