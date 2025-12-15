@@ -400,7 +400,7 @@ private fun AppInfoCard() {
             Spacer(modifier = Modifier.height(8.dp))
             InfoRow(label = "Platform", value = "Android")
             Spacer(modifier = Modifier.height(8.dp))
-            InfoRow(label = "Last Updated", value = "December 2024")
+            InfoRow(label = "Last Updated", value = "December 2025")
         }
     }
 }
@@ -511,15 +511,10 @@ private fun CopyrightFooter() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Ã‚Â© 2025 FaceWell",
+            text = "Group B class A © 2025 FaceWell",
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-        )
-        Text(
-            text = "Made with Ã¢ÂÂ¤Ã¯Â¸Â for your wellness",
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
         )
     }
 }
