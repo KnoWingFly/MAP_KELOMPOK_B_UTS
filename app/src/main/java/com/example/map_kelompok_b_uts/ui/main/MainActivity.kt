@@ -308,11 +308,17 @@ fun MainMenuContent(
     var hasNavigatedToSession by remember { mutableStateOf(false) }
     var initialNavigationDone by remember { mutableStateOf(false) }
 
+    // Debounced safe back handler to prevent double-click issues
+    val safeBackHandler = com.example.map_kelompok_b_uts.utils.rememberSafeBackHandler(
+        navController = navController,
+        startDestination = Screen.Dashboard.route
+    )
+
     val activity = context as? ComponentActivity
     BackHandler(enabled = true) {
         val canGoBack = navController.previousBackStackEntry != null
         if (canGoBack) {
-            navController.popBackStack()
+            safeBackHandler()
         } else {
             activity?.moveTaskToBack(true)
         }
@@ -488,9 +494,7 @@ fun MainMenuContent(
 
             composable(Screen.WellnessHydration.route) {
                 com.example.map_kelompok_b_uts.ui.hydration.HydrationDetailScreen(
-                    onBackClick = {
-                        navController.popBackStack()
-                    }
+                    onBackClick = safeBackHandler
                 )
             }
 
@@ -507,9 +511,7 @@ fun MainMenuContent(
                 }
 
                 com.example.map_kelompok_b_uts.ui.sleep.SleepQualityScreen(
-                    onBackClick = {
-                        navController.popBackStack()
-                    },
+                    onBackClick = safeBackHandler,
                     onScheduleClick = {
                         navController.navigate(Screen.WellnessSleep.route + "/schedule")
                     },
@@ -519,9 +521,7 @@ fun MainMenuContent(
 
             composable(Screen.WellnessSleep.route + "/schedule") {
                 com.example.map_kelompok_b_uts.ui.sleep.SleepScheduleScreen(
-                    onBackClick = {
-                        navController.popBackStack()
-                    },
+                    onBackClick = safeBackHandler,
                     onAddScheduleClick = {
                         navController.navigate(Screen.WellnessSleep.route + "/add_schedule")
                     },
@@ -636,9 +636,7 @@ fun MainMenuContent(
 
             composable(Screen.WellnessEnergy.route) {
                 com.example.map_kelompok_b_uts.ui.energy.EnergyLevelScreen(
-                    onBackClick = {
-                        navController.popBackStack()
-                    },
+                onBackClick = safeBackHandler,
                     onNavigateToTracking = {
                         navController.navigate(Screen.WellnessEnergy.route + "/tracking")
                     }
@@ -647,25 +645,19 @@ fun MainMenuContent(
 
             composable(Screen.WellnessEnergy.route + "/tracking") {
                 com.example.map_kelompok_b_uts.ui.energy.EnergyTrackingScreen(
-                    onBackClick = {
-                        navController.popBackStack()
-                    }
+                onBackClick = safeBackHandler
                 )
             }
 
             composable(Screen.Settings.route) {
                 SettingsScreen(
-                    onBackClick = {
-                        navController.popBackStack()
-                    }
+                onBackClick = safeBackHandler
                 )
             }
 
             composable(Screen.About.route) {
                 AboutScreen(
-                    onBackClick = {
-                        navController.popBackStack()
-                    }
+                onBackClick = safeBackHandler
                 )
             }
         }
