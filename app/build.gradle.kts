@@ -63,6 +63,7 @@ dependencies {
     implementation(libs.firebase.appcheck.debug)
 
     implementation(libs.play.services.auth)
+    implementation(libs.play.services.identity)
     implementation(libs.googleid)
 
     implementation(libs.androidx.lifecycle.viewmodel.compose)

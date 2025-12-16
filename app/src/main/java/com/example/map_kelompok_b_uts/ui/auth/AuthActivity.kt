@@ -46,6 +46,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.credentials.*
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -163,45 +164,59 @@ fun AuthScreen(
         }
     }
 
+    // Legacy Google Sign-In using GoogleSignInClient
+    val googleSignInClient = remember {
+        val gso = com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(
+            com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN
+        )
+            .requestIdToken(context.getString(R.string.web_client_id))
+            .requestEmail()
+            .build()
+        com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(context, gso)
+    }
+
+    val googleSignInLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val task = com.google.android.gms.auth.api.signin.GoogleSignIn.getSignedInAccountFromIntent(result.data)
+            try {
+                val account = task.getResult(com.google.android.gms.common.api.ApiException::class.java)
+                val idToken = account?.idToken
+                if (idToken != null) {
+                    Log.d("AuthScreen", "Google sign-in successful, got ID token")
+                    viewModel.signInWithGoogle(idToken, authState.rememberMe)
+                } else {
+                    Log.e("AuthScreen", "Google sign-in failed: ID token is null")
+                    Toast.makeText(context, "Google Sign-In failed: No ID token received", Toast.LENGTH_LONG).show()
+                }
+            } catch (e: com.google.android.gms.common.api.ApiException) {
+                Log.e("AuthScreen", "Google sign-in failed", e)
+                val errorMessage = when (e.statusCode) {
+                    com.google.android.gms.common.api.CommonStatusCodes.CANCELED -> "Sign-In cancelled"
+                    com.google.android.gms.common.api.CommonStatusCodes.NETWORK_ERROR -> "Network error. Please check your connection."
+                    12501 -> "Sign-In cancelled"
+                    else -> "Google Sign-In failed (code: ${e.statusCode})"
+                }
+                if (e.statusCode != 12501 && e.statusCode != com.google.android.gms.common.api.CommonStatusCodes.CANCELED) {
+                    Toast.makeText(context, errorMessage, Toast.LENGTH_LONG).show()
+                }
+            }
+        } else if (result.resultCode == Activity.RESULT_CANCELED) {
+            Log.d("AuthScreen", "Google sign-in cancelled by user")
+        }
+    }
+
     AuthScreenContent(
         authState = authState,
         passwordValidation = passwordValidation,
         onSignIn = viewModel::signInWithEmail,
         onSignUp = viewModel::signUpWithEmail,
         onGoogleSignIn = {
-            coroutineScope.launch {
-                try {
-                    val googleIdOption = GetGoogleIdOption.Builder()
-                        .setFilterByAuthorizedAccounts(false)
-                        .setServerClientId(context.getString(R.string.web_client_id))
-                        .build()
-
-                    val request = GetCredentialRequest.Builder()
-                        .addCredentialOption(googleIdOption)
-                        .build()
-
-                    val result = credentialManager.getCredential(context as Activity, request)
-                    val credential = result.credential
-
-                    if (credential is CustomCredential &&
-                        credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-                    ) {
-                        val googleIdTokenCredential =
-                            GoogleIdTokenCredential.createFrom(credential.data)
-                        val idToken = googleIdTokenCredential.idToken
-                        viewModel.signInWithGoogle(idToken, authState.rememberMe)
-                    } else {
-                        Log.e("AuthScreen", "Unexpected credential type: ${credential.type}")
-                        Toast.makeText(context, "Google Sign-In error.", Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: GetCredentialException) {
-                    Log.e("AuthScreen", "Google Sign-In failed", e)
-                    if (e is GetCredentialCancellationException) {
-                        Log.d("AuthScreen", "User cancelled the sign-in flow.")
-                    } else {
-                        Toast.makeText(context, "Google Sign-In failed.", Toast.LENGTH_SHORT).show()
-                    }
-                }
+            Log.d("AuthScreen", "Starting Google Sign-In flow (legacy)")
+            googleSignInClient.signOut().addOnCompleteListener {
+                val signInIntent = googleSignInClient.signInIntent
+                googleSignInLauncher.launch(signInIntent)
             }
         },
         onValidatePassword = viewModel::validatePassword,
