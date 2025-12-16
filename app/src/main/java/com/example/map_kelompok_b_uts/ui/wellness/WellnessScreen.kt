@@ -46,13 +46,17 @@ fun WellnessScreen(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val maxContentWidth = if (maxWidth > 600.dp) 600.dp else maxWidth
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = maxContentWidth)
+                    .align(Alignment.TopCenter)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
             AnimatedVisibility(
                 visible = isVisible,
                 enter = fadeIn(animationSpec = tween(500)) + slideInVertically(
@@ -89,6 +93,7 @@ fun WellnessScreen(
                     isVisible = isVisible
                 )
             }
+        }
         }
     }
 }

@@ -61,9 +61,14 @@ fun SettingsScreen(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize()
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val maxContentWidth = if (maxWidth > 600.dp) 600.dp else maxWidth
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = maxContentWidth)
+                    .align(Alignment.TopCenter)
+            ) {
             AnimatedVisibility(
                 visible = isVisible,
                 enter = fadeIn(tween(400)) + slideInVertically(
@@ -251,6 +256,7 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
             }
+        }
         }
     }
 

@@ -113,7 +113,8 @@ fun HydrationReminderSettingsDialog(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f, fill = false)
                     ) {
                         Box(
                             modifier = Modifier
@@ -133,7 +134,7 @@ fun HydrationReminderSettingsDialog(
                                 modifier = Modifier.size(24.dp)
                             )
                         }
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = if (isEnabled) "Reminders On" else "Reminders Off",
                                 fontSize = 16.sp,
@@ -143,10 +144,13 @@ fun HydrationReminderSettingsDialog(
                             Text(
                                 text = if (isEnabled) "You'll get notifications" else "Tap to enable",
                                 fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                maxLines = 1
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.width(8.dp))
 
                     Switch(
                         checked = isEnabled,
