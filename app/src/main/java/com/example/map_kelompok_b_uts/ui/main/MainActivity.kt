@@ -308,6 +308,16 @@ fun MainMenuContent(
     var hasNavigatedToSession by remember { mutableStateOf(false) }
     var initialNavigationDone by remember { mutableStateOf(false) }
 
+    val activity = context as? ComponentActivity
+    BackHandler(enabled = true) {
+        val canGoBack = navController.previousBackStackEntry != null
+        if (canGoBack) {
+            navController.popBackStack()
+        } else {
+            activity?.moveTaskToBack(true)
+        }
+    }
+
     LaunchedEffect(sleepStartTime, currentRoute) {
         if (initialNavigationDone) return@LaunchedEffect
         if (currentRoute == null) return@LaunchedEffect
@@ -395,10 +405,6 @@ fun MainMenuContent(
             modifier = Modifier.padding(paddingValues)
         ) {
             composable(Screen.Dashboard.route) {
-                val activity = LocalContext.current as? ComponentActivity
-                BackHandler(enabled = true) {
-                    activity?.moveTaskToBack(true)
-                }
                 val hydrationPercentage = if (targetCups > 0) ((currentCups / targetCups) * 100).toInt() else 0
                 DashboardScreen(
                     username = username,
