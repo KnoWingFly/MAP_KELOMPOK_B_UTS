@@ -73,10 +73,12 @@ fun OnboardingScreen(onFinish: () -> Unit) {
      * This effect automatically scrolls the pager every 5 seconds.
      * `key1 = pagerState.currentPage` restarts the timer whenever the user swipes manually.
      */
-    LaunchedEffect(key1 = pagerState.currentPage) {
-        delay(5000) // Wait for 5 seconds
-        val nextPage = (pagerState.currentPage + 1) % pages.size
-        pagerState.animateScrollToPage(nextPage)
+    LaunchedEffect(pagerState.settledPage) {
+        delay(5000)
+        if (!pagerState.isScrollInProgress) {
+            val nextPage = (pagerState.currentPage + 1) % pages.size
+            pagerState.animateScrollToPage(nextPage)
+        }
     }
 
     // Pass the state and logic down to the stateless UI component.
@@ -107,7 +109,11 @@ private fun OnboardingScreenContent(
     onNext: () -> Unit,
     onGetStarted: () -> Unit
 ) {
-    Surface(modifier = Modifier.fillMaxSize()) {
+    Surface(
+        modifier = Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+    ) {
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -147,11 +153,11 @@ private fun OnboardingScreenContent(
                 }
             }
 
-            // UI controls at the bottom (indicator and buttons).
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 32.dp, vertical = 24.dp),
+                    .padding(horizontal = 32.dp)
+                    .padding(bottom = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {

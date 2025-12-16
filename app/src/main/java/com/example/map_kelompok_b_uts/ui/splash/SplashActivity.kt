@@ -34,7 +34,9 @@ import com.example.map_kelompok_b_uts.ui.auth.AuthActivity
 import com.example.map_kelompok_b_uts.ui.main.MainMenuActivity
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 import com.google.firebase.auth.FirebaseAuth
+import com.example.map_kelompok_b_uts.data.local.SessionPreferences
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -62,14 +64,28 @@ class SplashActivity : ComponentActivity() {
     }
 
     private fun navigateToNextScreen() {
-        val currentUser = FirebaseAuth.getInstance().currentUser
-        val intent = if (currentUser != null && currentUser.isEmailVerified) {
-            Intent(this, MainMenuActivity::class.java)
+        val sessionPrefs = SessionPreferences(this)
+        val rememberMe = runBlocking { sessionPrefs.getRememberMeSync() }
+        val auth = FirebaseAuth.getInstance()
+        val currentUser = auth.currentUser
+
+        if (currentUser != null && currentUser.isEmailVerified) {
+            if (rememberMe) {
+                startActivity(Intent(this, MainMenuActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                })
+            } else {
+                auth.signOut()
+                runBlocking { sessionPrefs.clearSession() }
+                startActivity(Intent(this, AuthActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                })
+            }
         } else {
-            Intent(this, AuthActivity::class.java)
+            startActivity(Intent(this, AuthActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            })
         }
-        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        startActivity(intent)
         finish()
     }
 }

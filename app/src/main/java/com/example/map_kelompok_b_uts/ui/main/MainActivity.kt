@@ -1,5 +1,6 @@
 package com.example.map_kelompok_b_uts.ui.main
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -40,6 +41,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
 
 class MainMenuActivity : ComponentActivity() {
 
@@ -273,6 +275,7 @@ class MainMenuActivity : ComponentActivity() {
     }
 }
 
+@SuppressLint("ContextCastToActivity")
 @Composable
 fun MainMenuContent(
     isDarkMode: Boolean,
@@ -392,6 +395,10 @@ fun MainMenuContent(
             modifier = Modifier.padding(paddingValues)
         ) {
             composable(Screen.Dashboard.route) {
+                val activity = LocalContext.current as? ComponentActivity
+                BackHandler(enabled = true) {
+                    activity?.moveTaskToBack(true)
+                }
                 val hydrationPercentage = if (targetCups > 0) ((currentCups / targetCups) * 100).toInt() else 0
                 DashboardScreen(
                     username = username,
