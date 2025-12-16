@@ -108,14 +108,22 @@ class HydrationRepository {
     }
 
     fun observeTodaySessions(): Flow<List<HydrationSession>> = callbackFlow {
+        val userId = auth.currentUser?.uid
+        if (userId == null) {
+            trySend(emptyList())
+            close()
+            return@callbackFlow
+        }
+
         val dateString = getDateString()
-        val sessionDoc = getUserDocument()
+        val sessionDoc = firestore.collection("users").document(userId)
             .collection("hydrationSessions")
             .document(dateString)
 
         val listener = sessionDoc.addSnapshotListener { snapshot, error ->
             if (error != null) {
-                close(error)
+                // Don't throw on permission errors (e.g., user logged out)
+                trySend(emptyList())
                 return@addSnapshotListener
             }
 

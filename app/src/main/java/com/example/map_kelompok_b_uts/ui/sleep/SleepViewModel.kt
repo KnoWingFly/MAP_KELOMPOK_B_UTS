@@ -97,57 +97,86 @@ class SleepViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun observeSleepSchedules() {
         viewModelScope.launch {
-            repository.getSleepSchedules().collect { result ->
-                result.onSuccess { schedules ->
-                    _sleepSchedules.value = schedules
-                    rescheduleNotifications()
-                }.onFailure { error ->
-                    _errorMessage.value = "Failed to load schedules: ${error.message}"
-                    Log.e("SleepViewModel", "Error loading schedules", error)
+            try {
+                repository.getSleepSchedules().collect { result ->
+                    result.onSuccess { schedules ->
+                        _sleepSchedules.value = schedules
+                        rescheduleNotifications()
+                    }.onFailure { error ->
+                        if (!isPermissionDenied(error)) {
+                            _errorMessage.value = "Failed to load schedules: ${error.message}"
+                        }
+                        Log.e("SleepViewModel", "Error loading schedules", error)
+                    }
                 }
+            } catch (e: Exception) {
+                Log.e("SleepViewModel", "Schedules collector cancelled", e)
             }
         }
     }
 
     private fun observeSleepQuality() {
         viewModelScope.launch {
-            repository.getSleepQuality().collect { result ->
-                result.onSuccess { quality ->
-                    _sleepQuality.value = quality
-                }.onFailure { error ->
-                    _errorMessage.value = "Failed to load sleep quality: ${error.message}"
-                    Log.e("SleepViewModel", "Error loading sleep quality", error)
+            try {
+                repository.getSleepQuality().collect { result ->
+                    result.onSuccess { quality ->
+                        _sleepQuality.value = quality
+                    }.  onFailure { error ->
+                        if (!isPermissionDenied(error)) {
+                            _errorMessage.value = "Failed to load sleep quality: ${error.message}"
+                        }
+                        Log.e("SleepViewModel", "Error loading sleep quality", error)
+                    }
                 }
+            } catch (e: Exception) {
+                Log.e("SleepViewModel", "Sleep quality collector cancelled", e)
             }
         }
     }
 
     private fun observeSleepHistory() {
         viewModelScope.launch {
-            repository.getSleepHistory().collect { result ->
-                result.onSuccess { history ->
-                    _sleepHistory.value = history
-                    calculateSleepQualityFromHistory(history)
-                }.onFailure { error ->
-                    _errorMessage.value = "Failed to load sleep history: ${error.message}"
-                    Log.e("SleepViewModel", "Error loading sleep history", error)
+            try {
+                repository.getSleepHistory().collect { result ->
+                    result.onSuccess { history ->
+                        _sleepHistory.value = history
+                        calculateSleepQualityFromHistory(history)
+                    }.onFailure { error ->
+                        if (!isPermissionDenied(error)) {
+                            _errorMessage.value = "Failed to load sleep history: ${error.message}"
+                        }
+                        Log.e("SleepViewModel", "Error loading sleep history", error)
+                    }
                 }
+            } catch (e: Exception) {
+                Log.e("SleepViewModel", "Sleep history collector cancelled", e)
             }
         }
     }
 
     private fun observeNotificationPreferences() {
         viewModelScope.launch {
-            notificationRepository.getNotificationPreferences().collect { result ->
-                result.onSuccess { preferences ->
-                    _notificationPreferences.value = preferences
-                    rescheduleNotifications()
-                }.onFailure { error ->
-                    _errorMessage.value = "Failed to load notification preferences: ${error.message}"
-                    Log.e("SleepViewModel", "Error loading notification preferences", error)
+            try {
+                notificationRepository.getNotificationPreferences().collect { result ->
+                    result.onSuccess { preferences ->
+                        _notificationPreferences.value = preferences
+                        rescheduleNotifications()
+                    }.onFailure { error ->
+                        if (!isPermissionDenied(error)) {
+                            _errorMessage.value = "Failed to load notification preferences: ${error.message}"
+                        }
+                        Log.e("SleepViewModel", "Error loading notification preferences", error)
+                    }
                 }
+            } catch (e: Exception) {
+                Log.e("SleepViewModel", "Notification preferences collector cancelled", e)
             }
         }
+    }
+
+    private fun isPermissionDenied(error: Throwable): Boolean {
+        return error.message?.contains("PERMISSION_DENIED") == true ||
+               error.cause?.message?.contains("PERMISSION_DENIED") == true
     }
 
     private fun observeCalibrationStatus() {

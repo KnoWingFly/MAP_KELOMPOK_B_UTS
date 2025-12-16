@@ -105,6 +105,7 @@ class EnergyRepository {
         val userId = auth.currentUser?.uid
 
         if (userId == null) {
+            trySend(emptyList())
             close()
             return@callbackFlow
         }
