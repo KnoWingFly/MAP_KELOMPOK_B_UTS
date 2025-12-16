@@ -97,9 +97,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun observeHydrationData() {
         viewModelScope.launch {
-            val settings = hydrationRepository.getOrCreateHydrationSettings()
-            _targetCups.value = settings.targetCups
-
+            // Get target cups from settings repository (same source as HydrationViewModel)
+            val settingsRepo = com.example.map_kelompok_b_uts.data.repo.SettingsRepository.getInstance(getApplication())
+            settingsRepo.settings.collect { settings ->
+                _targetCups.value = settings.dailyWaterGoal.toFloat()
+            }
+        }
+        viewModelScope.launch {
             hydrationRepository.observeTodaySessions().collect { sessions ->
                 val totalCups = sessions.sumOf { it.cupsAdded.toDouble() }.toFloat()
                 _currentCups.value = totalCups

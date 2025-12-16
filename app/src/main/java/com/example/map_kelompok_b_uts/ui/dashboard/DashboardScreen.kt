@@ -114,7 +114,7 @@ fun DashboardScreen(
     val totalMl = (currentCups * 130).toInt()
     val targetMl = (targetCups * 130).toInt()
     val hydrationProgress = if (targetMl > 0) (totalMl.toFloat() / targetMl) else 0f
-    val hydrationPercentDisplay = if (targetMl > 0) ((totalMl.toFloat() / targetMl) * 100).toInt() else 0
+    val hydrationPercentDisplay = if (targetMl > 0) ((totalMl.toFloat() / targetMl) * 100).toInt().coerceAtMost(100) else 0
 
     val sleepProgress = if (sleepTarget > 0) (sleepHours / sleepTarget) else 0f
 
