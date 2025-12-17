@@ -164,6 +164,9 @@ fun AuthScreen(
         }
     }
 
+    // Store rememberMe value during Google sign-in async flow
+    var rememberMeForGoogle by remember { mutableStateOf(true) }
+
     // Legacy Google Sign-In using GoogleSignInClient
     val googleSignInClient = remember {
         val gso = com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(
@@ -184,8 +187,8 @@ fun AuthScreen(
                 val account = task.getResult(com.google.android.gms.common.api.ApiException::class.java)
                 val idToken = account?.idToken
                 if (idToken != null) {
-                    Log.d("AuthScreen", "Google sign-in successful, got ID token")
-                    viewModel.signInWithGoogle(idToken, authState.rememberMe)
+                    Log.d("AuthScreen", "Google sign-in successful, got ID token, rememberMe=$rememberMeForGoogle")
+                    viewModel.signInWithGoogle(idToken, rememberMeForGoogle)
                 } else {
                     Log.e("AuthScreen", "Google sign-in failed: ID token is null")
                     Toast.makeText(context, "Google Sign-In failed: No ID token received", Toast.LENGTH_LONG).show()
@@ -212,8 +215,9 @@ fun AuthScreen(
         passwordValidation = passwordValidation,
         onSignIn = viewModel::signInWithEmail,
         onSignUp = viewModel::signUpWithEmail,
-        onGoogleSignIn = {
-            Log.d("AuthScreen", "Starting Google Sign-In flow (legacy)")
+        onGoogleSignIn = { rememberMe ->
+            Log.d("AuthScreen", "Starting Google Sign-In flow (legacy), rememberMe=$rememberMe")
+            rememberMeForGoogle = rememberMe
             googleSignInClient.signOut().addOnCompleteListener {
                 val signInIntent = googleSignInClient.signInIntent
                 googleSignInLauncher.launch(signInIntent)
@@ -239,7 +243,7 @@ fun AuthScreenContent(
     passwordValidation: PasswordValidation,
     onSignIn: (String, String, Boolean) -> Unit,
     onSignUp: (String, String, Boolean) -> Unit,
-    onGoogleSignIn: () -> Unit,
+    onGoogleSignIn: (Boolean) -> Unit,
     onValidatePassword: (String) -> Unit,
     onSendVerification: () -> Unit,
     onReloadUser: () -> Unit,
@@ -254,7 +258,7 @@ fun AuthScreenContent(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
-    var rememberMe by remember { mutableStateOf(false) }
+    var rememberMe by remember { mutableStateOf(true) }
     var showForgotPasswordDialog by remember { mutableStateOf(false) }
 
     val isFormValid = email.isNotEmpty() && password.isNotEmpty() &&
@@ -414,7 +418,7 @@ fun AuthScreenContent(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 GoogleSignInButton(
-                    onClick = onGoogleSignIn,
+                    onClick = { onGoogleSignIn(rememberMe) },
                     isEnabled = !authState.isLoading
                 )
 
@@ -986,7 +990,7 @@ private fun AuthScreenContentPreviewLight() {
             passwordValidation = PasswordValidation(),
             onSignIn = { _, _, _ -> },
             onSignUp = { _, _, _ -> },
-            onGoogleSignIn = {},
+            onGoogleSignIn = {_->},
             onValidatePassword = {},
             onSendVerification = {},
             onReloadUser = {},
@@ -1006,7 +1010,7 @@ private fun AuthScreenContentSignUpPreviewLight() {
             passwordValidation = PasswordValidation(password = "123456", isLengthValid = true),
             onSignIn = { _, _, _ -> },
             onSignUp = { _, _, _ -> },
-            onGoogleSignIn = {},
+            onGoogleSignIn = {_->},
             onValidatePassword = {},
             onSendVerification = {},
             onReloadUser = {},
@@ -1027,7 +1031,7 @@ private fun AuthScreenContentPreviewDark() {
             passwordValidation = PasswordValidation(),
             onSignIn = { _, _, _ -> },
             onSignUp = { _, _, _ -> },
-            onGoogleSignIn = {},
+            onGoogleSignIn = {_->},
             onValidatePassword = {},
             onSendVerification = {},
             onReloadUser = {},
@@ -1047,7 +1051,7 @@ private fun AuthScreenContentSignUpPreviewDark() {
             passwordValidation = PasswordValidation(password = "123456", isLengthValid = true),
             onSignIn = { _, _, _ -> },
             onSignUp = { _, _, _ -> },
-            onGoogleSignIn = {},
+            onGoogleSignIn = {_->},
             onValidatePassword = {},
             onSendVerification = {},
             onReloadUser = {},
