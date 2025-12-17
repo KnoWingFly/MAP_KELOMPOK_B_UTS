@@ -59,7 +59,6 @@ fun AddSleepScheduleScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var showSleepFromPicker by remember { mutableStateOf(false) }
     var showSleepToPicker by remember { mutableStateOf(false) }
-    var showOverlapDialog by remember { mutableStateOf(false) }
     var showNoDaysDialog by remember { mutableStateOf(false) }
     var isVisible by remember { mutableStateOf(false) }
 
@@ -230,43 +229,13 @@ fun AddSleepScheduleScreen(
                                 specificDate = if (!isRecurring) selectedDate else null
                             )
 
-                            val hasOverlap = if (existingSchedule == null) {
-                                existingSchedules.any { existing ->
-                                    if (existing.id == newSchedule.id) return@any false
-                                    val daysOverlap = if (isRecurring && existing.isRecurring) {
-                                        selectedDays.any { existing.recurringDays.contains(it) }
-                                    } else if (!isRecurring && !existing.isRecurring) {
-                                        existing.specificDate == selectedDate
-                                    } else if (isRecurring && !existing.isRecurring) {
-                                        existing.specificDate?.let { date ->
-                                            selectedDays.contains(date.dayOfWeek.value)
-                                        } ?: false
-                                    } else {
-                                        existing.recurringDays.contains(selectedDate.dayOfWeek.value)
-                                    }
-
-                                    if (daysOverlap) {
-                                        val newFrom = LocalTime.of(sleepFromHour, sleepFromMinute)
-                                        val newTo = LocalTime.of(sleepToHour, sleepToMinute)
-                                        timesOverlap(newFrom, newTo, existing.sleepFrom, existing.sleepTo)
-                                    } else {
-                                        false
-                                    }
-                                }
+                            // Always save schedule without conflict check
+                            if (existingSchedule != null) {
+                                viewModel.updateSchedule(newSchedule)
                             } else {
-                                false
+                                viewModel.addSchedule(newSchedule)
                             }
-
-                            if (hasOverlap) {
-                                showOverlapDialog = true
-                            } else {
-                                if (existingSchedule != null) {
-                                    viewModel.updateSchedule(newSchedule)
-                                } else {
-                                    viewModel.addSchedule(newSchedule)
-                                }
-                                onScheduleCreated(newSchedule)
-                            }
+                            onScheduleCreated(newSchedule)
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -358,48 +327,6 @@ fun AddSleepScheduleScreen(
                 sleepToMinute = minute
             },
             onDismiss = { showSleepToPicker = false }
-        )
-    }
-
-    if (showOverlapDialog) {
-        AlertDialog(
-            onDismissRequest = { showOverlapDialog = false },
-            icon = {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFEF5350).copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = Color(0xFFEF5350),
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            },
-            title = {
-                Text(
-                    text = "Schedule Conflict",
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    text = "This schedule overlaps with an existing schedule on the same day(s). Please choose different times or days.",
-                    textAlign = TextAlign.Center
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { showOverlapDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = sleepGreen)
-                ) {
-                    Text("OK")
-                }
-            }
         )
     }
 

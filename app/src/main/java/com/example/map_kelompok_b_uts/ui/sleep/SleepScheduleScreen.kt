@@ -417,7 +417,7 @@ private fun DateChip(
                 color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(4.dp))
-            IndicatorSection(
+            ScheduleTypeIndicator(
                 scheduleIndicators = scheduleIndicators,
                 isSelected = isSelected,
                 accentColor = accentColor
@@ -427,7 +427,7 @@ private fun DateChip(
 }
 
 @Composable
-private fun IndicatorSection(
+private fun ScheduleTypeIndicator(
     scheduleIndicators: ScheduleIndicators,
     isSelected: Boolean,
     accentColor: Color
@@ -437,22 +437,6 @@ private fun IndicatorSection(
         horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (scheduleIndicators.hasCompletedSession) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(if (isSelected) Color.White else Color(0xFF4CAF50))
-            )
-        }
-        if (scheduleIndicators.hasFailedSession) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(if (isSelected) Color.White.copy(alpha = 0.8f) else Color(0xFFEF5350))
-            )
-        }
         if (scheduleIndicators.hasOneTime) {
             Box(
                 modifier = Modifier
@@ -484,10 +468,6 @@ private fun ScheduleList(
     viewModel: SleepViewModel,
     primaryColor: Color
 ) {
-    val sessionsOnDate = sleepHistory.filter { it.startTime.toLocalDate() == selectedDate }
-    val scheduleIds = schedules.map { it.id }.toSet()
-    val orphanedSessions = sessionsOnDate.filter { it.scheduleId == null || !scheduleIds.contains(it.scheduleId) }
-
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(top = 8.dp, bottom = 100.dp)
@@ -533,13 +513,6 @@ private fun ScheduleList(
                     primaryColor = primaryColor
                 )
             }
-        }
-
-        items(orphanedSessions, key = { it.id }) { session ->
-            OrphanedHistoryCard(
-                session = session,
-                onClick = { onViewResults(session) }
-            )
         }
     }
 }
@@ -779,100 +752,6 @@ private fun ScheduleCard(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OrphanedHistoryCard(
-    session: SleepHistory,
-    onClick: () -> Unit
-) {
-    val statusColor = when (session.status) {
-        "COMPLETED" -> Color(0xFFFFA726)
-        "EXPIRED" -> Color(0xFFEF5350)
-        "CANCELED" -> Color(0xFFEF5350)
-        else -> Color(0xFFFFA726)
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        shape = RoundedCornerShape(20.dp),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            statusColor.copy(alpha = 0.3f)
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(statusColor.copy(alpha = 0.2f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (session.status == "COMPLETED") Icons.Default.CheckCircle
-                        else Icons.Default.Cancel,
-                        contentDescription = null,
-                        tint = statusColor,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column {
-                    val hours = session.durationMinutes / 60
-                    val minutes = session.durationMinutes % 60
-                    Text(
-                        text = "${hours}h ${minutes}m sleep",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Score: ${session.score} • ${session.category}",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                    Text(
-                        text = "(Schedule deleted)",
-                        fontSize = 11.sp,
-                        fontStyle = FontStyle.Italic,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                    )
-                }
-            }
-
-            Button(
-                onClick = onClick,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = statusColor
-                ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(
-                    text = "Result",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White
-                )
             }
         }
     }
