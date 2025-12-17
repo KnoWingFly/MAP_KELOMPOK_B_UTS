@@ -6,10 +6,10 @@ import org.threeten.bp.LocalDateTime
 import org.threeten.bp.LocalTime
 
 data class SleepQuality(
-    val score: Int = 80,
-    val averageDuration: String = "6-8 Hours",
-    val sleepStatus: String = "Good",
-    val lastNightHours: Float = 7.5f
+    val score: Int = 0,
+    val averageDuration: String = "No Data",
+    val sleepStatus: String = "No Data",
+    val lastNightHours: Float = 0f
 )
 
 data class SleepSchedule(

@@ -145,10 +145,10 @@ class SleepRepository {
             val quality = if (data != null) {
                 try {
                     SleepQuality(
-                        score = (data["score"] as? Long)?.toInt() ?: 80,
-                        averageDuration = data["averageDuration"] as? String ?: "6-8 Hours",
-                        sleepStatus = data["sleepStatus"] as? String ?: "Good",
-                        lastNightHours = (data["lastNightHours"] as? Double)?.toFloat() ?: 7.5f
+                        score = (data["score"] as? Long)?.toInt() ?: 0,
+                        averageDuration = data["averageDuration"] as? String ?: "No Data",
+                        sleepStatus = data["sleepStatus"] as? String ?: "No Data",
+                        lastNightHours = (data["lastNightHours"] as? Double)?.toFloat() ?: 0f
                     )
                 } catch (e: Exception) {
                     Log.e("SleepRepository", "Error parsing sleep quality", e)
