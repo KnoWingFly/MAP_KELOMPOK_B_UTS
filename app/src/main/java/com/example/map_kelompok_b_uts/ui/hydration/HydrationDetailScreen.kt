@@ -68,7 +68,7 @@ fun HydrationDetailScreen(
     val scope = rememberCoroutineScope()
 
     val currentHour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
-    val currentCups = (hydrationData.percentage / 100f * 8f)
+    val currentCups = hydrationData.currentCups
 
     LaunchedEffect(Unit) {
         delay(100)

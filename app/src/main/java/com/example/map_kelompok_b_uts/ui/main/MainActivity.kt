@@ -411,7 +411,7 @@ fun MainMenuContent(
             modifier = Modifier.padding(paddingValues)
         ) {
             composable(Screen.Dashboard.route) {
-                val hydrationPercentage = if (targetCups > 0) ((currentCups / targetCups) * 100).toInt() else 0
+                val hydrationPercentage = if (targetCups > 0) ((currentCups / targetCups) * 100).toInt().coerceAtMost(100) else 0
                 DashboardScreen(
                     username = username,
                     sleepScore = sleepScore,

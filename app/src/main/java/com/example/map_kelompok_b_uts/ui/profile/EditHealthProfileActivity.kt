@@ -298,9 +298,14 @@ class EditHealthProfileViewModel(private val repository: UserProfileRepository) 
                         } catch (_: Exception) { }
                     }
 
+                    val userEmail = FirebaseAuth.getInstance().currentUser?.email ?: ""
+
                     firestore.collection("usernames")
                         .document(newUsername)
-                        .set(mapOf("userId" to userId))
+                        .set(mapOf(
+                            "userId" to userId,
+                            "email" to userEmail
+                        ))
                         .await()
 
                     firestore.collection("users")

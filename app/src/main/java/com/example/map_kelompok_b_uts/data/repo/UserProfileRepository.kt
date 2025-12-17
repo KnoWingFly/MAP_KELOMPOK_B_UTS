@@ -33,7 +33,10 @@ class UserProfileRepository {
             ).await()
 
             firestore.collection("usernames").document(username.lowercase()).set(
-                mapOf("userId" to userId)
+                mapOf(
+                    "userId" to userId,
+                    "email" to email
+                )
             ).await()
 
             Result.success(Unit)

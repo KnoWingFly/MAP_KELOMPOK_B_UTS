@@ -19,18 +19,38 @@ class AuthRepository(private val context: Context) {
             val email = if (emailOrUsername.contains("@")) {
                 emailOrUsername
             } else {
-                val querySnapshot = firestore.collection("users")
-                    .whereEqualTo("username", emailOrUsername.lowercase())
-                    .limit(1)
+                // Query usernames collection (allows public read for login)
+                val usernameDoc = firestore.collection("usernames")
+                    .document(emailOrUsername.lowercase())
                     .get()
                     .await()
 
-                if (querySnapshot.isEmpty) {
+                if (!usernameDoc.exists()) {
                     return Result.failure(Exception("Username not found"))
                 }
 
-                querySnapshot.documents[0].getString("email")
-                    ?: return Result.failure(Exception("Email not found for this username"))
+                // Try to get email directly from usernames doc
+                var foundEmail = usernameDoc.getString("email")
+                
+                // Fallback: if email not in usernames doc, look up from users collection
+                if (foundEmail.isNullOrEmpty()) {
+                    val userId = usernameDoc.getString("userId")
+                    if (userId != null) {
+                        // Query users collection by username field (requires auth after login)
+                        // Use the old method as fallback
+                        val usersQuery = firestore.collection("users")
+                            .whereEqualTo("username", emailOrUsername.lowercase())
+                            .limit(1)
+                            .get()
+                            .await()
+                        
+                        if (!usersQuery.isEmpty) {
+                            foundEmail = usersQuery.documents[0].getString("email")
+                        }
+                    }
+                }
+                
+                foundEmail ?: return Result.failure(Exception("Email not found for this username"))
             }
 
             val result = firebaseAuth.signInWithEmailAndPassword(email, password).await()

@@ -334,8 +334,8 @@ fun AuthScreenContent(
                 AnimatedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    label = "Enter your email",
-                    leadingIcon = Icons.Default.Email,
+                    label = if (isSignUp) "Enter your email" else "Email or Username",
+                    leadingIcon = if (isSignUp) Icons.Default.Email else Icons.Default.Person,
                     keyboardType = KeyboardType.Email,
                     isEnabled = !authState.isLoading
                 )
