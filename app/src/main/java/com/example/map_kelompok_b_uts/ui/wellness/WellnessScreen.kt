@@ -2,6 +2,7 @@ package com.example.map_kelompok_b_uts.ui.wellness
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,6 +21,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,11 +79,14 @@ fun WellnessScreen(
                         animationSpec = tween(500, delayMillis = 100, easing = EaseOutCubic)
                     )
                 ) {
-                    Text(
-                        text = "Your Goals",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(id = com.example.map_kelompok_b_uts.R.drawable.wellness1),
+                        contentDescription = "Wellness Picture",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 10.dp)
+                            .height(280.dp)
+                            .clip(RoundedCornerShape(16.dp))
                     )
                 }
 
