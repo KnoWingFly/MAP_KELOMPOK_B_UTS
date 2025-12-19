@@ -233,9 +233,11 @@ fun WellnessNavHost(
                 SleepResultsScreen(
                     sleepHistory = latestHistory,
                     onDismiss = {
+                        // Pop SleepResults and navigate to Schedule
+                        // Back from Schedule will go to SleepQuality
                         navController.navigate(WellnessRoute.SleepSchedule.route) {
-                            popUpTo(WellnessRoute.SleepSchedule.route) {
-                                inclusive = true
+                            popUpTo(WellnessRoute.SleepQuality.route) {
+                                inclusive = false
                             }
                             launchSingleTop = true
                         }
