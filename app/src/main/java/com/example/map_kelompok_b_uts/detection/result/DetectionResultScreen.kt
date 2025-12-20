@@ -219,7 +219,7 @@ private fun ResultHeader(onClose: () -> Unit) {
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "AI mood detection",
+                    text = "AI Depression Checker",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                 )

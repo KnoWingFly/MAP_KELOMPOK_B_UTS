@@ -451,13 +451,13 @@ private fun ScreenHeader(onShowInfo: () -> Unit) {
             }
             Column {
                 Text(
-                    text = "AI Mood Checker",
+                    text = "AI Depression Checker",
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Analyze your emotional state",
+                    text = "Depression Identification",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                 )
