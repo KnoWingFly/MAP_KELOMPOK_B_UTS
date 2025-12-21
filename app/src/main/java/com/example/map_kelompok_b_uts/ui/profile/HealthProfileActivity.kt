@@ -52,7 +52,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-// --- ViewModel and State (No Changes) ---
+/*================================== Health Profile Activity ==================================*/
+
+/** Multi-step wizard for collecting user health profile data (age, gender, height, weight) */
+// --- ViewModel and State ---
 
 data class HealthProfileState(
     val age: String = "",

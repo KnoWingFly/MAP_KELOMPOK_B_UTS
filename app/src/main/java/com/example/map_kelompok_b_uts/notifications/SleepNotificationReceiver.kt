@@ -11,6 +11,12 @@ import org.threeten.bp.LocalTime
 import org.threeten.bp.format.DateTimeFormatter
 import java.util.Locale
 
+/*================================== Sleep Notification Receiver ==================================*/
+
+/**
+ * BroadcastReceiver that fires when a scheduled sleep reminder triggers.
+ * Shows a notification reminding the user of their upcoming bedtime.
+ */
 class SleepNotificationReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {

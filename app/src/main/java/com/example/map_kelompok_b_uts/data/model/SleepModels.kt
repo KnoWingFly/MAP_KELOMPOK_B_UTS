@@ -5,6 +5,9 @@ import org.threeten.bp.LocalDate
 import org.threeten.bp.LocalDateTime
 import org.threeten.bp.LocalTime
 
+/*================================== Sleep Data Models ==================================*/
+
+/** Summary of overall sleep quality shown on the dashboard */
 data class SleepQuality(
     val score: Int = 0,
     val averageDuration: String = "No Data",
@@ -12,6 +15,7 @@ data class SleepQuality(
     val lastNightHours: Float = 0f
 )
 
+/** User-defined sleep schedule with optional recurring days */
 data class SleepSchedule(
     val id: String = java.util.UUID.randomUUID().toString(),
     val sleepFrom: LocalTime,
@@ -25,6 +29,7 @@ data class SleepSchedule(
         get() = sleepFrom
 }
 
+/** Detailed record of a single sleep session with all metrics */
 data class SleepHistory(
     val id: String = java.util.UUID.randomUUID().toString(),
     val scheduleId: String? = null,
@@ -45,6 +50,7 @@ data class SleepHistory(
     val status: String = "COMPLETED"
 )
 
+/** Classifies sleep quality based on score */
 enum class SleepStatus(val label: String, val scoreRange: IntRange) {
     EXCELLENT("Excellent", 90..100),
     GOOD("Good", 75..89),
@@ -58,12 +64,14 @@ enum class SleepStatus(val label: String, val scoreRange: IntRange) {
     }
 }
 
+/** Possible states for a sleep tracking session */
 enum class SessionStatus {
     COMPLETED,
     EXPIRED,
     CANCELED
 }
 
+/** Days of the week used for recurring sleep schedules */
 enum class DayOfWeek(val dayNumber: Int, val shortName: String, val fullName: String) {
     MONDAY(1, "Mon", "Monday"),
     TUESDAY(2, "Tue", "Tuesday"),

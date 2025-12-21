@@ -7,6 +7,8 @@ import androidx.work.WorkerParameters
 import com.example.map_kelompok_b_uts.services.StepCounterService
 import kotlinx.coroutines.delay
 
+/*================================== Activity Tracking Worker ==================================*/
+
 /**
  * WorkManager worker for periodic activity tracking data sync
  * This provides a fallback mechanism when the foreground service is killed

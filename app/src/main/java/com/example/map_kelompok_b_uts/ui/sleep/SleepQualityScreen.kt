@@ -43,6 +43,9 @@ import kotlinx.coroutines.launch
 import kotlin.math.exp
 import kotlin.math.sin
 
+/*================================== Sleep Quality Screen ==================================*/
+
+/** Main screen displaying sleep score, weekly chart, and sleep history */
 @SuppressLint("DefaultLocale")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

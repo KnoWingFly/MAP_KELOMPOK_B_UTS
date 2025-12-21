@@ -43,6 +43,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
 
+/*================================== Main Activity ==================================*/
+
+/**
+ * Primary app activity hosting the main navigation scaffold.
+ * Handles authentication state, notification intents, and permissions.
+ */
 class MainMenuActivity : ComponentActivity() {
 
     private var pendingWakeUpDuration: Long? = null
@@ -224,6 +230,10 @@ class MainMenuActivity : ComponentActivity() {
             }
             intent.getBooleanExtra("open_sleep_session", false) -> {
                 Log.d("MainMenuActivity", "Open sleep session received")
+                isFromNotification = true
+            }
+            intent.getBooleanExtra("from_hydration_notification", false) -> {
+                Log.d("MainMenuActivity", "From hydration notification received")
                 isFromNotification = true
             }
         }

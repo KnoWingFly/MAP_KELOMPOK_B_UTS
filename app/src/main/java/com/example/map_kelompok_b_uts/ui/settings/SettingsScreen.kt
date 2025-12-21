@@ -32,6 +32,9 @@ import com.example.map_kelompok_b_uts.data.repo.SettingsRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/*================================== Settings Screen ==================================*/
+
+/** App settings for notifications, wellness goals, and data management */
 @Composable
 fun SettingsScreen(
     onBackClick: () -> Unit

@@ -30,6 +30,9 @@ import com.example.map_kelompok_b_uts.data.model.WellnessGoal
 import com.example.map_kelompok_b_uts.data.model.WellnessIconType
 import kotlinx.coroutines.delay
 
+/*================================== Wellness Screen ==================================*/
+
+/** Hub for wellness features: sleep tracking, hydration, and energy monitoring */
 @Composable
 fun WellnessScreen(
     onGoalClick: (WellnessGoal) -> Unit = {},

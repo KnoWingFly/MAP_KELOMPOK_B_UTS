@@ -13,6 +13,9 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
+/*================================== Hydration ViewModel ==================================*/
+
+/** Manages hydration tracking state, daily intake sessions, and reminder scheduling */
 class HydrationViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = HydrationRepository()

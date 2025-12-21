@@ -56,6 +56,9 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
+/*================================== Edit Health Profile ==================================*/
+
+/** State data class and ViewModel for editing user health profile */
 data class EditHealthProfileState(
     val username: String = "",
     val originalUsername: String = "",

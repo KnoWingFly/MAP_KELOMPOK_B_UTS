@@ -17,6 +17,12 @@ import org.threeten.bp.LocalDateTime
 import org.threeten.bp.LocalTime
 import org.threeten.bp.format.DateTimeFormatter
 
+/*================================== Sleep Repository ==================================*/
+
+/**
+ * Manages sleep schedules, quality metrics, and history records.
+ * All data is synced with Firestore for cross-device access.
+ */
 class SleepRepository {
 
     private val db = Firebase.firestore

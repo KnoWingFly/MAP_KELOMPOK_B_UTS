@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
+/*================================== App Settings Models ==================================*/
+
+/** Stores general app settings synced with Firestore */
 data class AppSettings(
     val sleepRemindersEnabled: Boolean = true,  
     val hydrationRemindersEnabled: Boolean = true,
@@ -19,6 +22,12 @@ data class AppSettings(
     val isDarkMode: Boolean? = null  // null means follow system
 )
 
+/*================================== Settings Repository ==================================*/
+
+/**
+ * Manages app-wide settings like reminders and daily goals.
+ * Uses Firestore for cloud sync and provides a singleton for consistent state.
+ */
 class SettingsRepository(context: Context) {
 
     private val firestore = FirebaseFirestore.getInstance()

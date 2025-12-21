@@ -11,6 +11,8 @@ import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
+/*================================== Permission Manager ==================================*/
+
 /**
  * Centralized permission manager for handling runtime permissions
  */

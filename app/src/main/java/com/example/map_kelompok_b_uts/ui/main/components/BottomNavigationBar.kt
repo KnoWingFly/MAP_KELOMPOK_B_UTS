@@ -24,6 +24,9 @@ import com.example.map_kelompok_b_uts.ui.navigation.Screen
 import com.example.map_kelompok_b_uts.ui.navigation.bottomNavItems
 import com.example.map_kelompok_b_uts.ui.theme.MAPUTSTheme
 
+/*================================== Bottom Navigation Bar ==================================*/
+
+/** Animated bottom navigation bar with icon and text labels */
 @Composable
 fun BottomNavigationBar(
     selectedRoute: String,

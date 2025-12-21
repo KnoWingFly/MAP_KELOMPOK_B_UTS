@@ -26,6 +26,9 @@ import org.threeten.bp.YearMonth
 import org.threeten.bp.format.DateTimeFormatter
 import java.util.*
 
+/*================================== Calendar Picker Dialog ==================================*/
+
+/** Month/year calendar dialog for selecting sleep schedule dates */
 private data class CalendarScheduleIndicators(
     val hasOneTime: Boolean,
     val hasRecurring: Boolean,

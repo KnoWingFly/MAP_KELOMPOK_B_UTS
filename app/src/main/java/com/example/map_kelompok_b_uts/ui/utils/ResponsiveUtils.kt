@@ -8,6 +8,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+/*================================== Responsive Utils ==================================*/
+
+/** Configuration and composables for tablet-responsive layouts */
 object ResponsiveUtils {
     val TABLET_BREAKPOINT = 600.dp
     val MAX_CONTENT_WIDTH = 600.dp

@@ -29,6 +29,9 @@ import androidx.compose.ui.unit.sp
 import com.example.map_kelompok_b_uts.R
 import kotlinx.coroutines.delay
 
+/*================================== About Screen ==================================*/
+
+/** Displays app information, features, and acknowledgments */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(

@@ -6,11 +6,18 @@ import com.google.firebase.auth.*
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
 
+/*================================== Authentication Repository ==================================*/
+
+/**
+ * Handles all Firebase Authentication operations including sign in, sign up,
+ * email verification, password reset, and profile checks.
+ */
 class AuthRepository(private val context: Context) {
 
     private val firebaseAuth = FirebaseAuth.getInstance()
     private val firestore = FirebaseFirestore.getInstance()
 
+    // Exposes the currently logged-in user
     val currentUser: FirebaseUser?
         get() = firebaseAuth.currentUser
 

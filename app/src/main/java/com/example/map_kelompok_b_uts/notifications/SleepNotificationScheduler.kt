@@ -17,6 +17,12 @@ import org.threeten.bp.LocalDate
 import org.threeten.bp.LocalDateTime
 import org.threeten.bp.ZoneId
 
+/*================================== Sleep Notification Scheduler ==================================*/
+
+/**
+ * Schedules bedtime reminder notifications based on user's sleep schedules.
+ * Handles both recurring and one-time schedules.
+ */
 class SleepNotificationScheduler(private val context: Context) {
 
     companion object {
@@ -29,7 +35,7 @@ class SleepNotificationScheduler(private val context: Context) {
     private val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     init {
-        createNotificationChannel()
+        createNotificationChannel()  // Create the notification channel on init
     }
 
     private fun createNotificationChannel() {

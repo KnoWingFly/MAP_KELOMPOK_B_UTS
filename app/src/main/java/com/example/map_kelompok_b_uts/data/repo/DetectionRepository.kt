@@ -22,6 +22,12 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 
+/*================================== Detection Repository ==================================*/
+
+/**
+ * Manages depression detection history. Stores results locally using DataStore
+ * and syncs with Firestore for cross-device access.
+ */
 class DetectionRepository(private val context: Context) {
 
     private val dataStore: DataStore<Preferences> =
@@ -31,7 +37,7 @@ class DetectionRepository(private val context: Context) {
     private val auth = FirebaseAuth.getInstance()
 
     companion object {
-        private const val MAX_HISTORY_SIZE = 50
+        private const val MAX_HISTORY_SIZE = 50  // Limits stored detection records
         private val HISTORY_KEY = stringPreferencesKey("detection_history")
     }
 

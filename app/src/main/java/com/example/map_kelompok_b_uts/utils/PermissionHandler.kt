@@ -8,6 +8,9 @@ import android.os.Build
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
+/*================================== Permission Handler ==================================*/
+
+/** Handles runtime permission checks and requests for sleep tracking and notifications */
 object PermissionHandler {
 
     const val ACTIVITY_RECOGNITION_REQUEST_CODE = 100

@@ -13,6 +13,12 @@ import androidx.annotation.RequiresPermission
 import com.example.map_kelompok_b_uts.data.model.HydrationReminderPreferences
 import java.util.Calendar
 
+/*================================== Hydration Notification Scheduler ==================================*/
+
+/**
+ * Schedules periodic water reminder notifications using AlarmManager.
+ * Respects user preferences like quiet hours and goal-based pausing.
+ */
 class HydrationNotificationScheduler(private val context: Context) {
 
     companion object {
@@ -25,7 +31,7 @@ class HydrationNotificationScheduler(private val context: Context) {
     private val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     init {
-        createNotificationChannel()
+        createNotificationChannel()  // Create the notification channel on init
     }
 
     private fun createNotificationChannel() {

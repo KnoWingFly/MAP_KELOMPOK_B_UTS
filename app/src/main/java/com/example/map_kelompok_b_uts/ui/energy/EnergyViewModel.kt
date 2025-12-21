@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
+/*================================== Energy ViewModel ==================================*/
+
+/** Manages energy tracking state including steps, history, and notification preferences */
 class EnergyViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = EnergyRepository()

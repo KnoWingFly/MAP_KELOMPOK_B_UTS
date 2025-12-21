@@ -18,12 +18,16 @@ import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.sqrt
 
+/*================================== Sensor Data Models ==================================*/
+
+/** A single snapshot of sensor readings at a point in time */
 data class SensorSnapshot(
     val timestamp: LocalDateTime,
-    val movementIntensity: Float,
-    val soundLevel: Float
+    val movementIntensity: Float,  // Accelerometer-based movement level
+    val soundLevel: Float          // Microphone-based ambient sound level
 )
 
+/** Baseline thresholds calculated during calibration phase */
 data class CalibrationData(
     val movementBaseline: Float,
     val movementStdDev: Float,
@@ -33,6 +37,12 @@ data class CalibrationData(
     val soundThreshold: Float
 )
 
+/*================================== Sensor Tracker ==================================*/
+
+/**
+ * Tracks device accelerometer and microphone data during sleep sessions.
+ * Performs a calibration phase to establish baseline noise levels.
+ */
 class SensorTracker(private val context: Context) : SensorEventListener {
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager

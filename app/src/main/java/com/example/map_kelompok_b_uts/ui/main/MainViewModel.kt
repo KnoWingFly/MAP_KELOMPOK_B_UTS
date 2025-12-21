@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
+/*================================== Main ViewModel ==================================*/
+
+/** Aggregates wellness data from all repositories for dashboard display */
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val sleepRepository = SleepRepository()

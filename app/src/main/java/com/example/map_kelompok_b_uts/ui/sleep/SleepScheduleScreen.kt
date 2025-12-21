@@ -42,6 +42,9 @@ import org.threeten.bp.format.TextStyle
 import org.threeten.bp.temporal.ChronoUnit
 import java.util.*
 
+/*================================== Sleep Schedule Screen ==================================*/
+
+/** Schedule management screen for managing sleep times with calendar view */
 private data class ScheduleIndicators(
     val hasOneTime: Boolean,
     val hasRecurring: Boolean,

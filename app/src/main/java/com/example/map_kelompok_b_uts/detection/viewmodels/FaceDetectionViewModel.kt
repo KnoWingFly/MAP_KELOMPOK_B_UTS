@@ -21,6 +21,12 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 
+/*================================== Face Detection ViewModel ==================================*/
+
+/**
+ * Manages the UI state for depression detection.
+ * Handles camera control, image processing, and API communication.
+ */
 class FaceDetectionViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = DetectionRepository(application.applicationContext)
@@ -30,7 +36,7 @@ class FaceDetectionViewModel(application: Application) : AndroidViewModel(applic
     val uiState: StateFlow<FaceDetectionUiState> = _uiState.asStateFlow()
 
     init {
-        loadHistory()
+        loadHistory()  // Load detection history from repository when ViewModel is created
     }
 
     private fun loadHistory() {

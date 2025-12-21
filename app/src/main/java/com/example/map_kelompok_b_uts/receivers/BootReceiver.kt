@@ -6,8 +6,11 @@ import android.content.Intent
 import android.util.Log
 import com.example.map_kelompok_b_uts.services.StepCounterService
 
+/*================================== Boot Receiver ==================================*/
+
 /**
- * Broadcast receiver to restart step counter service after device reboot
+ * Broadcast receiver to restart step counter service after device reboot.
+ * Checks if tracking was enabled before shutdown and auto-starts if so.
  */
 class BootReceiver : BroadcastReceiver() {
     

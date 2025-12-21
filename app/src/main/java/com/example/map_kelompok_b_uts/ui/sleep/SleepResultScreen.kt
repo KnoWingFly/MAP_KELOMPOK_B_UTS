@@ -29,6 +29,9 @@ import com.example.map_kelompok_b_uts.data.model.SleepHistory
 import com.example.map_kelompok_b_uts.sensors.SensorSnapshot
 import kotlin.math.roundToInt
 
+/*================================== Sleep Result Screen ==================================*/
+
+/** Data class representing analyzed sleep metrics */
 data class SleepResult(
     val totalHours: Float,
     val remHours: Float,
@@ -42,6 +45,7 @@ data class SleepResult(
     val score: Int
 )
 
+/** Screen displaying detailed sleep analysis results after a session */
 @SuppressLint("DefaultLocale")
 @Composable
 fun SleepResultsScreen(

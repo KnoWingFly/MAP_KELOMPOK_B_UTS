@@ -8,6 +8,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
+/*================================== Auth State Models ==================================*/
+
+/** UI state for authentication screens */
 data class AuthState(
     val isLoading: Boolean = false,
     val isSignedIn: Boolean = false,
@@ -23,17 +26,25 @@ data class AuthState(
     val passwordResetSent: Boolean = false
 )
 
+/** Possible navigation destinations after successful authentication */
 enum class NavigationDestination {
     USERNAME_SETUP,
     HEALTH_PROFILE,
     MAIN_MENU
 }
 
+/** Password validation state for sign-up form */
 data class PasswordValidation(
     val password: String = "",
     val isLengthValid: Boolean = false
 )
 
+/*================================== Auth ViewModel ==================================*/
+
+/**
+ * Manages authentication state including sign-in, sign-up, and email verification.
+ * Handles navigation to appropriate screens based on user profile completion.
+ */
 open class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
     private val _authState = MutableStateFlow(AuthState())
     open val authState: StateFlow<AuthState> = _authState.asStateFlow()

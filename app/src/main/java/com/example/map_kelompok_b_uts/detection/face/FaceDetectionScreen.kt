@@ -53,11 +53,19 @@ import java.util.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/*================================== Theme Colors ==================================*/
+
 private val PurpleAccent = Color(0xFF9575CD)
 private val TealAccent = Color(0xFF4CAF93)
 private val LightBlueAccent = Color(0xFF4FC3F7)
 private val ErrorRed = Color(0xFFE57373)
 
+/*================================== Face Detection Screen ==================================*/
+
+/**
+ * Main screen for depression detection feature.
+ * Handles camera permission, image selection, and displays detection history.
+ */
 @Composable
 fun FaceDetectionScreen(
     viewModel: FaceDetectionViewModel = viewModel(),

@@ -56,6 +56,9 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
+/*================================== Dashboard Data Models ==================================*/
+
+/** Represents a sleep entry for calendar display */
 data class SleepEntry(
     val date: LocalDate,
     val score: Int,
@@ -63,6 +66,7 @@ data class SleepEntry(
     val category: String
 )
 
+/** Represents an activity metric for dashboard cards */
 data class ActivityMetric(
     val icon: ImageVector,
     val title: String,
@@ -73,6 +77,9 @@ data class ActivityMetric(
     val navigationRoute: String? = null
 )
 
+/*================================== Dashboard Screen ==================================*/
+
+/** Main dashboard showing wellness metrics, calendar, and activity cards */
 @Composable
 fun DashboardScreen(
     username: String,

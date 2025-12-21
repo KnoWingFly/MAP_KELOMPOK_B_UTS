@@ -23,6 +23,9 @@ import kotlinx.coroutines.launch
 import org.threeten.bp.LocalDateTime
 import org.threeten.bp.LocalDate
 
+/*================================== Sleep ViewModel ==================================*/
+
+/** Manages sleep session tracking, history, quality calculation, and sensor data */
 class SleepViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = SleepRepository()

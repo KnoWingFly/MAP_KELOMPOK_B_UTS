@@ -14,6 +14,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/*================================== Image Processor ==================================*/
+
+/** Utility for processing images before API calls (grayscale conversion) */
 object ImageProcessor {
 
     fun processImageForApi(context: Context, uri: Uri): File? {

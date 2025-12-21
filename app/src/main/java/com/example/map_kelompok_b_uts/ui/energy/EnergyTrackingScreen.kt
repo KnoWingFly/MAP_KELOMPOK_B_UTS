@@ -41,6 +41,9 @@ import com.example.map_kelompok_b_uts.services.StepCounterService
 import kotlin.math.cos
 import kotlin.math.sin
 
+/*================================== Energy Tracking Screen ==================================*/
+
+/** Detailed step tracking screen with calories, distance, and duration metrics */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EnergyTrackingScreen(

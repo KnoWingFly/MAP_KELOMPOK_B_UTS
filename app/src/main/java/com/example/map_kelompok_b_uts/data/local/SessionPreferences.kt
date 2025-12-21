@@ -10,6 +10,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
+/*================================== Session Preferences ==================================*/
+
+/**
+ * Handles the "Remember Me" login preference using DataStore.
+ */
 class SessionPreferences(context: Context) {
 
     private val dataStore: DataStore<Preferences> = DataStoreManager.getSessionDataStore(context.applicationContext)

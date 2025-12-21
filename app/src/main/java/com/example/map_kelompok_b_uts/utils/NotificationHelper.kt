@@ -12,6 +12,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.map_kelompok_b_uts.R
 
+/*================================== Notification Helper ==================================*/
+
 /**
  * Helper class for managing notifications in the app.
  * Handles notification channel creation and notification display.

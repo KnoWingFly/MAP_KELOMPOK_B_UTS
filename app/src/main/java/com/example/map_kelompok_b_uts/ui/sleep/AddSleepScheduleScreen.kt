@@ -41,6 +41,9 @@ import org.threeten.bp.LocalDate
 import org.threeten.bp.LocalTime
 import org.threeten.bp.format.DateTimeFormatter
 
+/*================================== Add Sleep Schedule Screen ==================================*/
+
+/** Screen for creating or editing sleep schedules with time pickers */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddSleepScheduleScreen(

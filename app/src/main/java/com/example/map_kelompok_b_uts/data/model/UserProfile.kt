@@ -1,5 +1,8 @@
 package com.example.map_kelompok_b_uts.data.model
 
+/*================================== User Profile Models ==================================*/
+
+/** Basic user account info stored in Firestore */
 data class UserProfile(
     val userId: String = "",
     val email: String = "",
@@ -8,6 +11,7 @@ data class UserProfile(
     val profileCompleted: Boolean = false
 )
 
+/** User's health and fitness data used for personalized wellness goals */
 data class HealthProfile(
     val age: Int? = null,
     val gender: String? = null,
@@ -18,6 +22,7 @@ data class HealthProfile(
     val bmiCategory: String? = null,
     val updatedAt: Long = System.currentTimeMillis()
 ) {
+    // Calculates BMI and returns the value with a category label
     fun calculateBMI(): Pair<Double?, String?> {
         return if (height != null && weight != null && height > 0) {
             val heightInMeters = height / 100.0
@@ -35,6 +40,7 @@ data class HealthProfile(
     }
 }
 
+/** Physical activity level options for health profile */
 enum class ActivityLevel(val displayName: String) {
     SEDENTARY("Sedentary (Little or no exercise)"),
     LIGHT("Light (Exercise 1-3 days/week)"),
@@ -43,6 +49,7 @@ enum class ActivityLevel(val displayName: String) {
     VERY_ACTIVE("Very Active (Physical job or 2x training)")
 }
 
+/** Gender options for health profile */
 enum class Gender(val displayName: String) {
     MALE("Male"),
     FEMALE("Female"),

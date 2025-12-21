@@ -3,6 +3,8 @@ package com.example.map_kelompok_b_uts.utils
 import androidx.compose.runtime.*
 import androidx.navigation.NavHostController
 
+/*================================== Navigation Utils ==================================*/
+
 /**
  * Creates a debounced callback that prevents rapid successive calls
  */

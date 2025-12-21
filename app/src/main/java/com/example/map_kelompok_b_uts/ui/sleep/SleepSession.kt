@@ -35,6 +35,9 @@ import java.util.*
 import kotlin.math.sin
 import kotlin.random.Random
 
+/*================================== Sleep Session Screen ==================================*/
+
+/** Active sleep tracking screen with real-time sensor monitoring */
 @Composable
 fun SleepSessionScreen(
     scheduleId: String,

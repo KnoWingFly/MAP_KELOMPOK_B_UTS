@@ -27,6 +27,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.delay
 
+/*================================== Profile Screen ==================================*/
+
+/** User profile screen with theme toggle, account options, and sign-out */
 @Composable
 fun ProfileScreen(
     username: String,

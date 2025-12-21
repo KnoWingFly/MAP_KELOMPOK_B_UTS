@@ -18,12 +18,18 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/*================================== Energy Repository ==================================*/
+
+/**
+ * Handles step counting, calories, distance, and activity tracking.
+ * Combines real-time data from StepCounterService with Firestore history.
+ */
 class EnergyRepository {
 
     private val firestore = FirebaseFirestore.getInstance()
     private val auth = FirebaseAuth.getInstance()
 
-    // Using channelFlow to combine Firestore + Live Service Data
+    // Merges real-time step data from the service with stored Firestore records
     fun getCurrentMetrics(): Flow<EnergyMetrics> = channelFlow {
         val userId = auth.currentUser?.uid
 

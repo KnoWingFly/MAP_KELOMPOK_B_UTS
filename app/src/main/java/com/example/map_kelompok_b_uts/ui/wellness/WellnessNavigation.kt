@@ -21,6 +21,9 @@ import com.example.map_kelompok_b_uts.ui.energy.EnergyTrackingScreen
 import com.example.map_kelompok_b_uts.ui.healthreminder.HealthReminderScreen
 import com.example.map_kelompok_b_uts.utils.rememberSafeBackHandler
 
+/*================================== Wellness Navigation ==================================*/
+
+/** Navigation routes and host for the wellness feature screens */
 sealed class WellnessRoute(val route: String) {
     object WellnessMain : WellnessRoute("wellness_main")
     object SleepQuality : WellnessRoute("sleep_quality")

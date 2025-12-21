@@ -37,6 +37,9 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
+/*================================== Username Setup Activity ==================================*/
+
+/** Activity for new users to choose and validate a unique username */
 data class UsernameState(
     val username: String = "",
     val isLoading: Boolean = false,

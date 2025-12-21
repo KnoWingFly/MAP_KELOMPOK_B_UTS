@@ -34,11 +34,19 @@ import coil.compose.AsyncImage
 import com.example.map_kelompok_b_uts.detection.models.DetectionHistoryItem
 import kotlinx.coroutines.delay
 
+/*================================== Theme Colors ==================================*/
+
 private val PurpleAccent = Color(0xFF9575CD)
 private val TealAccent = Color(0xFF4CAF93)
 private val LightBlueAccent = Color(0xFF4FC3F7)
 private val ErrorRed = Color(0xFFE57373)
 
+/*================================== Detection Result Screen ==================================*/
+
+/**
+ * Displays the result of a depression detection analysis.
+ * Shows the image, confidence level, and appropriate result styling.
+ */
 @Composable
 fun DetectionResultScreen(
     imageUri: Uri,

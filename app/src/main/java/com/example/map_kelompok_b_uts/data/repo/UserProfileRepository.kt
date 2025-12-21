@@ -5,6 +5,12 @@ import com.example.map_kelompok_b_uts.data.model.UserProfile
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
 
+/*================================== User Profile Repository ==================================*/
+
+/**
+ * Handles user account data including username registration, profile creation,
+ * and health data storage. Contains logic for checking username availability.
+ */
 class UserProfileRepository {
 
     private val firestore = FirebaseFirestore.getInstance()

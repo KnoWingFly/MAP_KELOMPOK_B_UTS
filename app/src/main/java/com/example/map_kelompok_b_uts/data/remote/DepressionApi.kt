@@ -12,11 +12,15 @@ import retrofit2.http.Part
 import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
 
+/*================================== Depression Detection API ==================================*/
+
+/** Response from the ML depression detection API */
 data class DepressionApiResponse(
-    val prediction: String,
-    val confidence: Float
+    val prediction: String,           // Either "depression" or "neutral"
+    val confidence: Float             // Confidence score between 0 and 1
 )
 
+/** Retrofit interface defining the depression detection endpoint */
 interface DepressionApiService {
     @Multipart
     @POST("predict")
@@ -26,9 +30,11 @@ interface DepressionApiService {
     ): Response<DepressionApiResponse>
 }
 
+/** Singleton Retrofit client for communicating with the HuggingFace-hosted API */
 object DepressionApiClient {
     private const val BASE_URL = "https://knowingfly-depression-detection-api.hf.space/"
 
+    // Logs all HTTP request/response details for debugging
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
         level = HttpLoggingInterceptor.Level.BODY
     }

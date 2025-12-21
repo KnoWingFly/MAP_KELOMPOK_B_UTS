@@ -32,6 +32,13 @@ import java.util.Date
 import java.util.Locale
 import androidx.core.content.edit
 
+/*================================== Step Counter Service ==================================*/
+
+/**
+ * Foreground service that tracks daily steps using the device's step counter sensor.
+ * Calculates distance and calories based on user's health profile.
+ * Syncs data to Firestore periodically and on midnight reset.
+ */
 class StepCounterService : Service(), SensorEventListener {
 
     private lateinit var sensorManager: SensorManager
@@ -42,13 +49,16 @@ class StepCounterService : Service(), SensorEventListener {
     private val firestore = FirebaseFirestore.getInstance()
     private val auth = FirebaseAuth.getInstance()
 
+    // Current tracking state
     private var currentDailySteps = 0
     private var previousSensorValue: Float? = null
 
+    // Duration tracking for calories calculation
     private var activeMovementDuration = 0L
     private var lastStepTime = 0L
     private var isMoving = false
 
+    // User profile for distance/calorie calculations
     private var userHeight = 170f
     private var userWeight = 70f
 
@@ -58,10 +68,11 @@ class StepCounterService : Service(), SensorEventListener {
 
     private var notificationListener: ListenerRegistration? = null
 
+    // Service configuration constants
     private val CHANNEL_ID = "StepCounterChannel"
     private val NOTIFICATION_ID = 1001
-    private val IDLE_THRESHOLD = 30000L
-    private val SAVE_INTERVAL = 10000L
+    private val IDLE_THRESHOLD = 30000L   // 30 seconds without steps = idle
+    private val SAVE_INTERVAL = 10000L    // Save to Firestore every 10 seconds
 
     companion object {
         private var isRunning = false

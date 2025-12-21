@@ -28,6 +28,9 @@ import androidx.compose.ui.window.Dialog
 import com.example.map_kelompok_b_uts.data.model.NotificationPreferences
 import com.example.map_kelompok_b_uts.data.model.TimeUnit
 
+/*================================== Notification Settings Dialog ==================================*/
+
+/** Dialog for configuring sleep notification preferences */
 @Composable
 fun NotificationSettingsDialog(
     currentPreferences: NotificationPreferences,

@@ -11,6 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
+/*================================== Permission Dialog ==================================*/
+
+/** Dialog explaining required permissions for sleep tracking feature */
 @Composable
 fun SleepPermissionDialog(
     onRequestPermissions: () -> Unit,

@@ -3,22 +3,31 @@ package com.example.map_kelompok_b_uts.sensors
 import android.util.Log
 import kotlin.math.roundToInt
 
+/*================================== Sleep Analysis Result ==================================*/
+
+/** Final result of sleep analysis including stages, efficiency, and quality score */
 data class SleepAnalysisResult(
     val totalMinutes: Long,
     val remMinutes: Int,
     val deepSleepMinutes: Int,
     val lightSleepMinutes: Int,
     val awakeMinutes: Int,
-    val efficiency: Float,
-    val disturbances: Int,
-    val sleepCycles: Int,
-    val score: Int,
-    val category: String
+    val efficiency: Float,         // Percentage of time spent actually sleeping
+    val disturbances: Int,         // Number of significant wake-up events
+    val sleepCycles: Int,          // Approximate number of 90-minute sleep cycles
+    val score: Int,                // Overall quality score (0-100)
+    val category: String           // Quality label: Excellent, Good, Fair, or Poor
 )
 
+/*================================== Sleep Analyzer ==================================*/
+
+/**
+ * Analyzes sensor snapshots to calculate sleep quality metrics.
+ * Classifies sleep stages (Awake, Light, Deep, REM) based on movement and sound.
+ */
 object SleepAnalyzer {
 
-    private const val CYCLE_DURATION_MINUTES = 90
+    private const val CYCLE_DURATION_MINUTES = 90  // Average sleep cycle length
 
     fun analyze(
         totalMinutes: Long,

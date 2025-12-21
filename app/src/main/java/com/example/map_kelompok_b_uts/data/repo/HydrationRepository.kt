@@ -10,6 +10,12 @@ import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
 import java.util.*
 
+/*================================== Hydration Repository ==================================*/
+
+/**
+ * Manages water intake tracking, daily goals, and weekly statistics.
+ * Data is stored in Firestore under user's hydrationSessions collection.
+ */
 class HydrationRepository {
 
     private val firestore = FirebaseFirestore.getInstance()
@@ -21,6 +27,7 @@ class HydrationRepository {
 
     private fun getUserDocument() = firestore.collection("users").document(getCurrentUserId())
 
+    // Formats date for consistent Firestore document IDs
     private fun getDateString(date: Date = Date()): String {
         val format = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         return format.format(date)

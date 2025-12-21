@@ -41,6 +41,9 @@ import java.util.Calendar
 import kotlin.math.exp
 import kotlin.math.sin
 
+/*================================== Hydration Detail Screen ==================================*/
+
+/** Main screen for tracking daily water intake with interactive wave animation */
 @SuppressLint("DefaultLocale")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

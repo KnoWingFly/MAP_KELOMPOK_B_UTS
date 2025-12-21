@@ -29,6 +29,9 @@ import androidx.compose.ui.window.Dialog
 import com.example.map_kelompok_b_uts.data.model.HydrationReminderPreferences
 import com.example.map_kelompok_b_uts.data.model.ReminderInterval
 
+/*================================== Hydration Reminder Settings Dialog ==================================*/
+
+/** Dialog for configuring hydration reminder preferences */
 @Composable
 fun HydrationReminderSettingsDialog(
     currentPreferences: HydrationReminderPreferences,

@@ -13,6 +13,13 @@ import org.threeten.bp.LocalDateTime
 import org.threeten.bp.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 
+/*================================== Sleep Session Service ==================================*/
+
+/**
+ * Foreground service that tracks an active sleep session.
+ * Shows a persistent notification with elapsed sleep time and a "Wake Up" action.
+ * Uses WakeLock to keep tracking even when device is in Doze mode.
+ */
 class SleepSessionService : Service() {
 
     companion object {
@@ -25,6 +32,7 @@ class SleepSessionService : Service() {
         const val EXTRA_SCHEDULE_ID = "EXTRA_SCHEDULE_ID"
         const val EXTRA_START_TIME = "EXTRA_START_TIME"
 
+        // SharedPreferences keys for persistent session state
         private const val PREFS_NAME = "sleep_session_prefs"
         private const val KEY_SCHEDULE_ID = "schedule_id"
         private const val KEY_START_TIME = "start_time"

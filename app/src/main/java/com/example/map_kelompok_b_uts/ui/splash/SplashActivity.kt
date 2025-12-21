@@ -40,6 +40,9 @@ import kotlinx.coroutines.runBlocking
 import kotlin.math.cos
 import kotlin.math.sin
 
+/*================================== Splash Activity ==================================*/
+
+/** Animated entry point showing logo and loading animation before navigation */
 @SuppressLint("CustomSplashScreen")
 class SplashActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

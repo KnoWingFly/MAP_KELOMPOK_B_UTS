@@ -11,6 +11,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
+/*================================== Notification Preferences Repository ==================================*/
+
+/**
+ * Handles reading and updating notification settings stored in Firestore.
+ * Settings control how far in advance the user is reminded of sleep schedules.
+ */
 class NotificationPreferencesRepository {
 
     private val db = Firebase.firestore
