@@ -427,13 +427,13 @@ fun AuthScreenContent(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                TextButton(onClick = onResetOnboarding) {
+                /*TextButton(onClick = onResetOnboarding) {
                     Text(
                         text = "Reset Onboarding (Debug)",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
+                }*/
             }
         }
 

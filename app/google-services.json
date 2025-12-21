@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "358979650680-4rn91kea3hn7d5cujkpgs3btslp22a3j.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.map_kelompok_b_uts",
+            "certificate_hash": "a96827d2ad555cc86de96f435dfed22475b78455"
+          }
+        },
+        {
           "client_id": "358979650680-8im0i62jiqcnhoev4oub2acqd43lnq7u.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
