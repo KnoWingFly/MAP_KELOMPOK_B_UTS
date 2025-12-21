@@ -65,3 +65,20 @@
 -keepattributes *Annotation*
 -keepattributes EnclosingMethod
 -keepattributes InnerClasses
+
+# ============================================
+# Data Model Classes for Firestore
+# ============================================
+# Keep all data model classes used with Firestore toObject() deserialization
+-keep class com.example.map_kelompok_b_uts.data.model.** { *; }
+-keepclassmembers class com.example.map_kelompok_b_uts.data.model.** { *; }
+
+# Keep Kotlin data class component functions and copy methods
+-keepclassmembers class com.example.map_kelompok_b_uts.data.model.** {
+    public <init>(...);
+    public ** component*();
+    public ** copy(...);
+}
+
+# Keep @Keep annotated classes
+-keep @androidx.annotation.Keep class * { *; }
