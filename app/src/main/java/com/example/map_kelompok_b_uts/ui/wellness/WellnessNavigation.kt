@@ -18,7 +18,6 @@ import com.example.map_kelompok_b_uts.ui.sleep.*
 import com.example.map_kelompok_b_uts.ui.hydration.HydrationDetailScreen
 import com.example.map_kelompok_b_uts.ui.energy.EnergyLevelScreen
 import com.example.map_kelompok_b_uts.ui.energy.EnergyTrackingScreen
-import com.example.map_kelompok_b_uts.ui.healthreminder.HealthReminderScreen
 import com.example.map_kelompok_b_uts.utils.rememberSafeBackHandler
 
 /*================================== Wellness Navigation ==================================*/
